@@ -1,0 +1,116 @@
+#ifndef PROTOCOL_COMMON_H
+#define PROTOCOL_COMMON_H
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_PAYLOAD_SIZE 4096
+#define MAX_MSG_SIZE 8192
+
+// --------------------------------------------
+// ENUMS for message types and roles
+// --------------------------------------------
+typedef enum {
+    MSG_REGISTER,
+    MSG_REQUEST,
+    MSG_RESPONSE,
+    MSG_ACK,
+    MSG_ERROR,
+    MSG_DATA,
+    MSG_STOP
+} MessageType;
+
+typedef enum {
+    ROLE_CLIENT,
+    ROLE_NAME_SERVER,
+    ROLE_STORAGE_SERVER
+} RoleType;
+
+// --------------------------------------------
+// Structure for a Protocol Message
+// --------------------------------------------
+typedef struct {
+    MessageType type;
+    RoleType sender;
+    RoleType target;
+    int payload_length;
+    char payload[MAX_PAYLOAD_SIZE];
+} ProtocolMessage;
+
+// --------------------------------------------
+// String helpers for enums (for readability)
+// --------------------------------------------
+static inline const char* message_type_str(MessageType type) {
+    switch(type) {
+        case MSG_REGISTER: return "REGISTER";
+        case MSG_REQUEST:  return "REQUEST";
+        case MSG_RESPONSE: return "RESPONSE";
+        case MSG_ACK:      return "ACK";
+        case MSG_ERROR:    return "ERROR";
+        case MSG_DATA:     return "DATA";
+        case MSG_STOP:     return "STOP";
+        default:           return "UNKNOWN";
+    }
+}
+
+static inline const char* role_str(RoleType role) {
+    switch(role) {
+        case ROLE_CLIENT:         return "CLIENT";
+        case ROLE_NAME_SERVER:    return "NM";
+        case ROLE_STORAGE_SERVER: return "SS";
+        default:                  return "UNKNOWN";
+    }
+}
+
+// --------------------------------------------
+// Serialization: Convert struct -> string
+// --------------------------------------------
+static inline void serialize_message(const ProtocolMessage *msg, char *buffer) {
+    snprintf(buffer, MAX_MSG_SIZE, "%s|%s|%s|%d|%s\n",
+             message_type_str(msg->type),
+             role_str(msg->sender),
+             role_str(msg->target),
+             msg->payload_length,
+             msg->payload);
+}
+
+// --------------------------------------------
+// Deserialization: Convert string -> struct
+// --------------------------------------------
+static inline int deserialize_message(const char *buffer, ProtocolMessage *msg) {
+    char type_str[32], sender_str[32], target_str[32];
+    int len = 0;
+
+    if (sscanf(buffer, "%31[^|]|%31[^|]|%31[^|]|%d|", 
+               type_str, sender_str, target_str, &msg->payload_length) != 4)
+        return -1;
+
+    const char *payload_start = strchr(buffer, '|');
+    for (int i = 0, count = 0; payload_start && i < 4; ++i)
+        payload_start = strchr(payload_start + 1, '|');
+    if (payload_start)
+        strncpy(msg->payload, payload_start + 1, MAX_PAYLOAD_SIZE - 1);
+
+    // Map type strings to enums
+    if (strcmp(type_str, "REGISTER") == 0) msg->type = MSG_REGISTER;
+    else if (strcmp(type_str, "REQUEST") == 0) msg->type = MSG_REQUEST;
+    else if (strcmp(type_str, "RESPONSE") == 0) msg->type = MSG_RESPONSE;
+    else if (strcmp(type_str, "ACK") == 0) msg->type = MSG_ACK;
+    else if (strcmp(type_str, "ERROR") == 0) msg->type = MSG_ERROR;
+    else if (strcmp(type_str, "DATA") == 0) msg->type = MSG_DATA;
+    else if (strcmp(type_str, "STOP") == 0) msg->type = MSG_STOP;
+
+    if (strcmp(sender_str, "CLIENT") == 0) msg->sender = ROLE_CLIENT;
+    else if (strcmp(sender_str, "NM") == 0) msg->sender = ROLE_NAME_SERVER;
+    else msg->sender = ROLE_STORAGE_SERVER;
+
+    if (strcmp(target_str, "CLIENT") == 0) msg->target = ROLE_CLIENT;
+    else if (strcmp(target_str, "NM") == 0) msg->target = ROLE_NAME_SERVER;
+    else msg->target = ROLE_STORAGE_SERVER;
+
+    return 0;
+}
+
+#endif
+
