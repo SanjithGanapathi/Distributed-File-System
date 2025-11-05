@@ -1,0 +1,18 @@
+# Makefile for nameserver
+CC = gcc
+CFLAGS = -Wall  -I../common/include -Iinclude
+LDFLAGS = -pthread
+
+SRCDIR = src
+SOURCES = $(SRCDIR)/nm_main.c $(SRCDIR)/nm_network.c
+TARGET = nm_server
+
+.PHONY: all clean
+
+all: $(TARGET)
+
+$(TARGET): $(SOURCES)
+	$(CC) $(CFLAGS) -o $(TARGET) $(SOURCES) $(LDFLAGS)
+
+clean:
+	rm -f $(TARGET) $(SRCDIR)/*.o
