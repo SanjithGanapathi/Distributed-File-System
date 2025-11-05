@@ -135,16 +135,40 @@ static void *client_thread(void *arg) {
                 /* If we haven't yet processed a REGISTER from this client, expect it now */
                 if (!seen_register) {
                     ProtocolMessage pm;
-                    if (deserialize_message(line, &pm) == 0) {
+                    int rc = deserialize_message(line, &pm);
+                    /* Debug: show raw line and deserialize results to help diagnose empty payloads */
+                    fprintf(stderr, "DEBUG: raw line(%zu)='%s'\n", strlen(line), line);
+                    fprintf(stderr, "DEBUG: deserialize rc=%d, payload_length=%d, payload='%s'\n", rc, pm.payload_length, pm.payload);
+                    if (rc == 0) {
                         if (pm.type == MSG_REGISTER && pm.sender == ROLE_CLIENT && pm.target == ROLE_NAME_SERVER) {
                             /* extract username */
                             if (parse_username_from_body(pm.payload, username, sizeof(username)) == 0) {
                                 printf("New client: username=%s, ip=%s, port=%d\n", username, peer_ip, peer_port);
                                 fflush(stdout);
+                                /* Send immediate ACK to client confirming registration */
+                                {
+                                    ProtocolMessage ack;
+                                    memset(&ack, 0, sizeof(ack));
+                                    ack.type = MSG_ACK;
+                                    ack.sender = ROLE_NAME_SERVER;
+                                    ack.target = ROLE_CLIENT;
+                                    ack.payload_length = snprintf(ack.payload, sizeof(ack.payload), "status=ok;username=%s", username);
+                                    if (ack.payload_length < 0) ack.payload_length = 0;
+                                    char outbuf[MAX_MSG_SIZE];
+                                    serialize_message(&ack, outbuf);
+                                    ssize_t s = send(fd, outbuf, strlen(outbuf), 0);
+                                    if (s < 0) {
+                                        perror("send ack");
+                                    } else {
+                                        /* Optional debug */
+                                        fprintf(stderr, "Sent ACK to %s:%d\n", peer_ip, peer_port);
+                                    }
+                                }
                                 seen_register = 1;
                             } else {
                                 /* Invalid REGISTER body, ignore but continue */
-                                fprintf(stderr, "Invalid REGISTER payload from %s:%d\n", peer_ip, peer_port);
+                                fprintf(stderr, "Invalid REGISTER payload from %s:%d -> payload: '%s'\n", peer_ip, peer_port,
+                                        pm.payload ? pm.payload : "(null)");
                             }
                         } else {
                             /* Not a REGISTER, ignore */
