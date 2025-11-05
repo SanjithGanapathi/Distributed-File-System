@@ -12,11 +12,12 @@
 
 /* Public API for the name-server network subsystem. */
 
-/* Initialize network subsystem and start listening on bind_ip:client_port.
- * If bind_ip is NULL or "0.0.0.0" the server will listen on all interfaces.
+/* Initialize network subsystem and start listening on bind_ip:client_port for clients
+ * and storage_port for storage servers. If bind_ip is NULL or "0.0.0.0" the server
+ * will listen on all interfaces.
  * Returns 0 on success, -1 on failure.
  */
-int nm_network_init(const char *bind_ip, uint16_t client_port);
+int nm_network_init(const char *bind_ip, uint16_t client_port, uint16_t storage_port);
 
 /* Run the accept loop. This function blocks until the listen socket is
  * closed (for example via nm_network_shutdown triggered by SIGINT).

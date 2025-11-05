@@ -20,14 +20,16 @@ static void handle_sigint(int signum) {
 
 int main(int argc, char **argv) {
     uint16_t client_port = 9000;
+    uint16_t storage_port = 9100;
     const char *bind_ip = NULL;
 
     /* Argument handling:
-     * - No args: listen on all interfaces, port 9000
+     * - No args: listen on all interfaces, client port 9000, storage port 9100
      * - One arg:
-     *     * If numeric -> treated as port (backwards compatible)
-     *     * Otherwise treated as bind IP
-     * - Two args: argv[1] = bind_ip, argv[2] = port
+     *     * If numeric -> treated as client port (backwards compatible)
+     *     * Otherwise treated as bind IP (storage port stays default)
+     * - Two args: argv[1] = bind_ip, argv[2] = client port
+     * - Three args: argv[1] = bind_ip, argv[2] = client port, argv[3] = storage port
      */
     if (argc >= 2) {
         if (strspn(argv[1], "0123456789") == strlen(argv[1])) {
@@ -51,6 +53,15 @@ int main(int argc, char **argv) {
         client_port = (uint16_t)p;
     }
 
+    if (argc >= 4) {
+        long p = strtol(argv[3], NULL, 10);
+        if (p <= 0 || p > 65535) {
+            fprintf(stderr, "Invalid storage port '%s'\n", argv[3]);
+            return EXIT_FAILURE;
+        }
+        storage_port = (uint16_t)p;
+    }
+
     /* Install SIGINT handler */
     struct sigaction sa;
     sa.sa_handler = handle_sigint;
@@ -61,18 +72,18 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
 
-    if (nm_network_init(bind_ip, client_port) != 0) {
+    if (nm_network_init(bind_ip, client_port, storage_port) != 0) {
         if (bind_ip)
-            fprintf(stderr, "Failed to initialize network on %s:%u\n", bind_ip, client_port);
+            fprintf(stderr, "Failed to initialize network on %s (client:%u storage:%u)\n", bind_ip, client_port, storage_port);
         else
-            fprintf(stderr, "Failed to initialize network on port %u\n", client_port);
+            fprintf(stderr, "Failed to initialize network on ports client:%u storage:%u\n", client_port, storage_port);
         return EXIT_FAILURE;
     }
 
     if (bind_ip)
-        printf("Name-server listening for clients on %s:%u\n", bind_ip, client_port);
+        printf("Name-server listening on %s -> clients:%u storage:%u\n", bind_ip, client_port, storage_port);
     else
-        printf("Name-server listening for clients on all interfaces (0.0.0.0):%u\n", client_port);
+        printf("Name-server listening on all interfaces (0.0.0.0) -> clients:%u storage:%u\n", client_port, storage_port);
     fflush(stdout);
 
     /* Run the accept loop (blocks). Returns when nm_network_shutdown is called. */
