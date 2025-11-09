@@ -14,9 +14,117 @@
 #include "../include/nm_network.h"
 #include "../../common/include/protocol_common.h"
 
+#define MAX_STORAGE_SERVERS 32
+
 static int client_listen_fd = -1;
 static int storage_listen_fd = -1;
 static volatile sig_atomic_t nm_running = 0;
+
+struct storage_server_entry {
+    char ip[INET_ADDRSTRLEN];
+    int nm_port;
+    int client_port;
+    bool active;
+};
+
+static pthread_mutex_t storage_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct storage_server_entry storage_servers[MAX_STORAGE_SERVERS];
+static size_t storage_server_count = 0;
+static size_t storage_rr_index = 0;
+
+static void storage_dump_registry(const char *tag) {
+    pthread_mutex_lock(&storage_lock);
+    fprintf(stderr, "[storage_dump] %s: count=%zu, rr_index=%zu\n",
+            tag ? tag : "?", storage_server_count, storage_rr_index);
+    for (size_t i = 0; i < storage_server_count; ++i) {
+        const struct storage_server_entry *e = &storage_servers[i];
+        fprintf(stderr, "  [%zu] active=%d ip=%s nm_port=%d client_port=%d\n",
+                i, e->active ? 1 : 0,
+                e->ip[0] ? e->ip : "(none)",
+                e->nm_port, e->client_port);
+    }
+    pthread_mutex_unlock(&storage_lock);
+}
+
+static ssize_t storage_register_entry(const char *ip, int nm_port, int client_port) {
+    ssize_t registered_index = -1;
+
+    if (!ip) {
+        return -1;
+    }
+
+    pthread_mutex_lock(&storage_lock);
+    size_t idx = SIZE_MAX;
+    for (size_t i = 0; i < storage_server_count; ++i) {
+        if (strcmp(storage_servers[i].ip, ip) == 0 && storage_servers[i].nm_port == nm_port) {
+            idx = i;
+            break;
+        }
+    }
+
+    if (idx == SIZE_MAX) {
+        if (storage_server_count >= MAX_STORAGE_SERVERS) {
+            fprintf(stderr, "Storage registry full (%d entries)\n", MAX_STORAGE_SERVERS);
+        } else {
+            idx = storage_server_count++;
+        }
+    }
+
+    if (idx != SIZE_MAX) {
+        struct storage_server_entry *entry = &storage_servers[idx];
+        memset(entry, 0, sizeof(*entry));
+        strncpy(entry->ip, ip, sizeof(entry->ip) - 1);
+        entry->ip[sizeof(entry->ip) - 1] = '\0';
+        entry->nm_port = nm_port;
+        entry->client_port = client_port;
+        entry->active = true;
+        if (storage_rr_index >= storage_server_count) {
+            storage_rr_index = 0;
+        }
+        registered_index = (ssize_t)idx;
+    }
+
+    pthread_mutex_unlock(&storage_lock);
+    if (registered_index >= 0) {
+        storage_dump_registry("after_register");
+    }
+    return registered_index;
+}
+
+static bool storage_select_round_robin(struct storage_server_entry *out, ssize_t *index_out) {
+    if (!out) return false;
+
+    bool found = false;
+    pthread_mutex_lock(&storage_lock);
+    if (storage_server_count > 0) {
+        if (storage_rr_index >= storage_server_count) {
+            storage_rr_index = 0;
+        }
+        size_t attempts = storage_server_count;
+        size_t idx = storage_rr_index;
+        while (attempts-- > 0) {
+            const struct storage_server_entry *candidate = &storage_servers[idx];
+            if (candidate->active) {
+                *out = *candidate;
+                storage_rr_index = (idx + 1) % storage_server_count;
+                if (index_out) {
+                    *index_out = (ssize_t)idx;
+                }
+                found = true;
+                break;
+            }
+            idx = (idx + 1) % storage_server_count;
+        }
+        if (!found) {
+            storage_rr_index = 0;
+        }
+    }
+    pthread_mutex_unlock(&storage_lock);
+    if (!found) {
+        storage_dump_registry("select_failed");
+    }
+    return found;
+}
 
 /* Helper: close listen sockets (idempotent) */
 static void safe_close_listen(void) {
@@ -103,6 +211,10 @@ enum connection_type {
 struct connection_ctx {
     int fd;
     enum connection_type type;
+    bool registered;
+    char client_username[MAX_USERNAME_LEN];
+    struct storage_server_entry storage_info;
+    ssize_t storage_registry_index;
     struct sockaddr_storage peer_addr;
     socklen_t peer_addr_len;
 };
@@ -147,11 +259,41 @@ static char *skip_leading_whitespace(char *str) {
     return str;
 }
 
+static int extract_payload_value(const char *payload, const char *key, char *out, size_t out_len) {
+    if (!payload || !key || !out || out_len == 0) return -1;
+
+    char copy[MAX_PAYLOAD_SIZE];
+    strncpy(copy, payload, sizeof(copy) - 1);
+    copy[sizeof(copy) - 1] = '\0';
+
+    char *saveptr = NULL;
+    for (char *token = strtok_r(copy, ";", &saveptr);
+         token != NULL;
+         token = strtok_r(NULL, ";", &saveptr)) {
+        token = skip_leading_whitespace(token);
+        if (!token || *token == '\0') continue;
+        char *eq = strchr(token, '=');
+        if (!eq) continue;
+        *eq = '\0';
+        char *token_key = skip_leading_whitespace(token);
+        char *value = skip_leading_whitespace(eq + 1);
+        trim_trailing_whitespace(token_key);
+        trim_trailing_whitespace(value);
+        if (strcmp(token_key, key) == 0) {
+            strncpy(out, value, out_len - 1);
+            out[out_len - 1] = '\0';
+            return 0;
+        }
+    }
+    return -1;
+}
+
 #define MAX_SS_FILES 256
 
 static int handle_storage_registration_payload(const ProtocolMessage *pm,
                                                const char *peer_ip,
-                                               int peer_port) {
+                                               int peer_port,
+                                               struct storage_server_entry *info_out) {
     if (!pm) return -1;
 
     char payload_copy[MAX_PAYLOAD_SIZE];
@@ -200,13 +342,16 @@ static int handle_storage_registration_payload(const ProtocolMessage *pm,
         }
     }
 
-    if (ss_ip[0] == '\0' || ss_nm_port < 0 || ss_client_port < 0) {
-        fprintf(stderr, "Storage registration missing required fields (ip/nm_port/client_port)\n");
+    if (ss_nm_port < 0) {
+        fprintf(stderr, "Storage registration missing required field (nm_port)\n");
         return -1;
     }
 
     printf("Storage server registered from %s:%d -> ip=%s, nm_port=%d, client_port=%d, files=%d\n",
-           peer_ip ? peer_ip : "?", peer_port, ss_ip, ss_nm_port, ss_client_port,
+           peer_ip ? peer_ip : "?", peer_port,
+           ss_ip[0] ? ss_ip : peer_ip ? peer_ip : "?",
+           ss_nm_port,
+           ss_client_port > 0 ? ss_client_port : peer_port,
            expected_files >= 0 ? expected_files : (int)listed_files);
     for (size_t i = 0; i < listed_files; ++i) {
         printf("  file[%zu]=%s\n", i, file_names[i]);
@@ -217,10 +362,376 @@ static int handle_storage_registration_payload(const ProtocolMessage *pm,
     }
     fflush(stdout);
 
+    if (info_out) {
+        memset(info_out, 0, sizeof(*info_out));
+        strncpy(info_out->ip, ss_ip[0] ? ss_ip : (peer_ip ? peer_ip : ""), sizeof(info_out->ip) - 1);
+        info_out->ip[sizeof(info_out->ip) - 1] = '\0';
+        info_out->nm_port = ss_nm_port;
+        info_out->client_port = ss_client_port > 0 ? ss_client_port : peer_port;
+        info_out->active = true;
+    }
+
     return 0;
 }
 
 /* Per-connection thread routine */
+static int forward_request_to_storage(const struct storage_server_entry *target,
+                                      const ProtocolMessage *request,
+                                      ProtocolMessage *ack_out) {
+    if (!target || !request) return -1;
+
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock < 0) {
+        perror("socket (storage forward)");
+        return -1;
+    }
+
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)target->nm_port);
+    if (inet_pton(AF_INET, target->ip, &addr.sin_addr) != 1) {
+        fprintf(stderr, "Invalid storage server IP '%s'\n", target->ip);
+        close(sock);
+        return -1;
+    }
+
+    if (connect(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        perror("connect storage");
+        close(sock);
+        return -1;
+    }
+
+    char outbuf[MAX_MSG_SIZE];
+    serialize_message(request, outbuf);
+    size_t to_send = strlen(outbuf);
+    ssize_t sent = send(sock, outbuf, to_send, 0);
+    if (sent < 0 || (size_t)sent != to_send) {
+        perror("send storage request");
+        close(sock);
+        return -1;
+    }
+
+    char inbuf[MAX_MSG_SIZE];
+    size_t used = 0;
+    int rc = -1;
+    while (used < sizeof(inbuf) - 1) {
+        ssize_t r = recv(sock, inbuf + used, sizeof(inbuf) - 1 - used, 0);
+        if (r > 0) {
+            used += (size_t)r;
+            inbuf[used] = '\0';
+            char *nl = strchr(inbuf, '\n');
+            if (nl) {
+                *nl = '\0';
+                ProtocolMessage ack;
+                int drc = deserialize_message(inbuf, &ack);
+                if (drc == 0 && ack.type == MSG_ACK) {
+                    if (ack_out) {
+                        *ack_out = ack;
+                    }
+                    printf("ACK from storage %s:%d -> payload='%s'\n",
+                           target->ip, target->nm_port,
+                           ack.payload);
+                    fflush(stdout);
+                    rc = 0;
+                } else {
+                    fprintf(stderr, "Unexpected response from storage %s:%d -> '%s'\n",
+                            target->ip, target->nm_port, inbuf);
+                }
+                break;
+            }
+        } else if (r == 0) {
+            break;
+        } else {
+            if (errno == EINTR) continue;
+            perror("recv storage ack");
+            break;
+        }
+    }
+
+    close(sock);
+    return rc;
+}
+
+static void handle_client_message(struct connection_ctx *ctx,
+                                  const char *peer_ip,
+                                  int peer_port,
+                                  char *line) {
+    int fd = ctx->fd;
+    ProtocolMessage pm;
+    int rc = deserialize_message(line, &pm);
+    fprintf(stderr, "DEBUG[client]: raw line(%zu)='%s'\n", strlen(line), line);
+    fprintf(stderr, "DEBUG[client]: deserialize rc=%d, payload_length=%d, payload='%s'\n",
+            rc, pm.payload_length, pm.payload);
+    if (rc != 0) {
+        fprintf(stderr, "Malformed client message from %s:%d\n", peer_ip, peer_port);
+        return;
+    }
+
+    if (pm.type == MSG_REGISTER && pm.sender == ROLE_CLIENT && pm.target == ROLE_NAME_SERVER) {
+        if (ctx->registered) {
+            fprintf(stderr, "Duplicate client REGISTER from %s:%d ignored\n", peer_ip, peer_port);
+            return;
+        }
+        char username[MAX_USERNAME_LEN];
+        if (parse_username_from_body(pm.payload, username, sizeof(username)) == 0) {
+            printf("New client: username=%s, ip=%s, port=%d\n", username, peer_ip, peer_port);
+            fflush(stdout);
+            ProtocolMessage ack;
+            memset(&ack, 0, sizeof(ack));
+            ack.type = MSG_ACK;
+            ack.sender = ROLE_NAME_SERVER;
+            ack.target = ROLE_CLIENT;
+            ack.payload_length = snprintf(ack.payload, sizeof(ack.payload), "status=ok;username=%s", username);
+            if (ack.payload_length < 0) ack.payload_length = 0;
+            char outbuf[MAX_MSG_SIZE];
+            serialize_message(&ack, outbuf);
+            if (send(fd, outbuf, strlen(outbuf), 0) < 0) {
+                perror("send client ack");
+            }
+            ctx->registered = true;
+            strncpy(ctx->client_username, username, sizeof(ctx->client_username) - 1);
+            ctx->client_username[sizeof(ctx->client_username) - 1] = '\0';
+        } else {
+            fprintf(stderr, "Invalid client REGISTER payload from %s:%d -> '%s'\n",
+                    peer_ip, peer_port, pm.payload ? pm.payload : "(null)");
+        }
+        return;
+    }
+
+    if (!ctx->registered) {
+        fprintf(stderr, "Client from %s:%d sent message before REGISTER\n", peer_ip, peer_port);
+        ProtocolMessage error;
+        memset(&error, 0, sizeof(error));
+        error.type = MSG_ERROR;
+        error.sender = ROLE_NAME_SERVER;
+        error.target = ROLE_CLIENT;
+        error.payload_length = snprintf(error.payload, sizeof(error.payload), "status=fail;reason=not_registered");
+        if (error.payload_length < 0) error.payload_length = 0;
+        char outbuf[MAX_MSG_SIZE];
+        serialize_message(&error, outbuf);
+        if (send(fd, outbuf, strlen(outbuf), 0) < 0) {
+            perror("send client not_registered");
+        }
+        return;
+    }
+
+    if (pm.type == MSG_REQUEST) {
+        char cmd[64] = "";
+        char filename[MAX_FILENAME_LEN] = "";
+        char owner[MAX_USERNAME_LEN] = "";
+
+        if (extract_payload_value(pm.payload, "cmd", cmd, sizeof(cmd)) != 0) {
+            fprintf(stderr, "Client request missing cmd field from %s:%d\n", peer_ip, peer_port);
+            return;
+        }
+        for (char *p = cmd; *p; ++p) {
+            *p = (char)toupper((unsigned char)*p);
+        }
+
+        bool is_create = (strcmp(cmd, "CREATE") == 0);
+        bool is_delete = (strcmp(cmd, "DELETE") == 0);
+
+        if (!is_create && !is_delete) {
+            fprintf(stderr, "Unsupported client command '%s' from %s:%d\n", cmd, peer_ip, peer_port);
+            ProtocolMessage error;
+            memset(&error, 0, sizeof(error));
+            error.type = MSG_ERROR;
+            error.sender = ROLE_NAME_SERVER;
+            error.target = ROLE_CLIENT;
+            error.payload_length = snprintf(error.payload, sizeof(error.payload), "status=fail;reason=unsupported_cmd;%s", cmd);
+            if (error.payload_length < 0) error.payload_length = 0;
+            char outbuf[MAX_MSG_SIZE];
+            serialize_message(&error, outbuf);
+            if (send(fd, outbuf, strlen(outbuf), 0) < 0) {
+                perror("send client unsupported");
+            }
+            return;
+        }
+        extract_payload_value(pm.payload, "filename", filename, sizeof(filename));
+        if (extract_payload_value(pm.payload, "owner", owner, sizeof(owner)) != 0) {
+            /* Many clients send 'user=' instead of 'owner=' */
+            extract_payload_value(pm.payload, "user", owner, sizeof(owner));
+        }
+
+        struct storage_server_entry target;
+        ssize_t target_index = -1;
+        if (!storage_select_round_robin(&target, &target_index)) {
+            fprintf(stderr, "No storage servers available to handle client request\n");
+            ProtocolMessage error;
+            memset(&error, 0, sizeof(error));
+            error.type = MSG_ERROR;
+            error.sender = ROLE_NAME_SERVER;
+            error.target = ROLE_CLIENT;
+            error.payload_length = snprintf(error.payload, sizeof(error.payload), "status=fail;reason=no_storage_servers");
+            if (error.payload_length < 0) error.payload_length = 0;
+            char outbuf[MAX_MSG_SIZE];
+            serialize_message(&error, outbuf);
+            if (send(fd, outbuf, strlen(outbuf), 0) < 0) {
+                perror("send client error");
+            }
+            return;
+        }
+
+        const char *owner_for_log = owner[0] ? owner : (ctx->client_username[0] ? ctx->client_username : "unknown");
+        const char *filename_for_log = filename[0] ? filename : "unknown";
+
+        printf("Requesting %s operation via storage NM endpoint %s:%d (client_port=%d) from user=%s, filename=%s\n",
+               cmd,
+               target.ip[0] ? target.ip : peer_ip,
+               target.nm_port,
+               target.client_port,
+               owner_for_log,
+               filename_for_log);
+        fflush(stdout);
+
+        fprintf(stderr, "Forwarding %s to storage %s:%d\n",
+                cmd,
+                target.ip[0] ? target.ip : peer_ip,
+                target.nm_port);
+
+        ProtocolMessage forward_pm;
+        memset(&forward_pm, 0, sizeof(forward_pm));
+        forward_pm.type = MSG_REQUEST;
+        forward_pm.sender = ROLE_CLIENT;
+        forward_pm.target = ROLE_STORAGE_SERVER;
+
+        strncpy(forward_pm.payload, pm.payload, sizeof(forward_pm.payload) - 1);
+        forward_pm.payload[sizeof(forward_pm.payload) - 1] = '\0';
+        trim_trailing_whitespace(forward_pm.payload);
+        forward_pm.payload_length = (int)strlen(forward_pm.payload);
+
+        if (forward_pm.payload_length == 0) {
+            fprintf(stderr, "Cannot forward CREATE: empty payload after trimming\n");
+            return;
+        }
+
+        ProtocolMessage storage_ack;
+        memset(&storage_ack, 0, sizeof(storage_ack));
+        if (forward_request_to_storage(&target, &forward_pm, &storage_ack) != 0) {
+            fprintf(stderr, "Failed to forward %s to storage server %s:%d\n", cmd, target.ip, target.nm_port);
+        } else {
+            ProtocolMessage client_ack;
+            memset(&client_ack, 0, sizeof(client_ack));
+            client_ack.type = MSG_ACK;
+            client_ack.sender = ROLE_NAME_SERVER;
+            client_ack.target = ROLE_CLIENT;
+
+            const char *storage_payload = storage_ack.payload && storage_ack.payload[0]
+                                          ? storage_ack.payload
+                                          : "status=ok";
+            client_ack.payload_length = snprintf(client_ack.payload,
+                                                 sizeof(client_ack.payload),
+                                                 "%s", storage_payload);
+            if (client_ack.payload_length < 0) {
+                client_ack.payload_length = 0;
+                client_ack.payload[0] = '\0';
+            }
+
+            char client_ack_buf[MAX_MSG_SIZE];
+            serialize_message(&client_ack, client_ack_buf);
+            if (send(fd, client_ack_buf, strlen(client_ack_buf), 0) < 0) {
+                perror("send client ack_from_storage");
+            }
+        }
+        return;
+    }
+
+    fprintf(stderr, "Unhandled client message type from %s:%d\n", peer_ip, peer_port);
+}
+
+static void handle_storage_message(struct connection_ctx *ctx,
+                                   char *line,
+                                   const char *peer_ip,
+                                   int peer_port) {
+    ProtocolMessage pm;
+    int rc = deserialize_message(line, &pm);
+    fprintf(stderr, "DEBUG[storage]: raw line(%zu)='%s'\n", strlen(line), line);
+    fprintf(stderr, "DEBUG[storage]: deserialize rc=%d, payload_length=%d, payload='%s'\n",
+            rc, pm.payload_length, pm.payload);
+    if (rc != 0) {
+        fprintf(stderr, "Malformed storage message from %s:%d\n", peer_ip, peer_port);
+        return;
+    }
+
+    if (pm.type == MSG_REGISTER && pm.sender == ROLE_STORAGE_SERVER && pm.target == ROLE_NAME_SERVER) {
+        if (ctx->registered) {
+            fprintf(stderr, "Storage server %s:%d attempted to re-register; ignoring\n", peer_ip, peer_port);
+            return;
+        }
+
+        struct storage_server_entry info;
+        memset(&info, 0, sizeof(info));
+        if (handle_storage_registration_payload(&pm, peer_ip, peer_port, &info) == 0) {
+            char resolved_ip[INET_ADDRSTRLEN] = "";
+            if (peer_ip && *peer_ip) {
+                strncpy(resolved_ip, peer_ip, sizeof(resolved_ip) - 1);
+            } else {
+                strncpy(resolved_ip, info.ip, sizeof(resolved_ip) - 1);
+            }
+            resolved_ip[sizeof(resolved_ip) - 1] = '\0';
+
+            int resolved_nm_port = info.nm_port;
+            if (resolved_nm_port <= 0) {
+                resolved_nm_port = peer_port;
+            }
+
+            int resolved_client_port = info.client_port;
+            if (resolved_client_port <= 0) {
+                resolved_client_port = info.client_port;
+            }
+
+            ssize_t index = storage_register_entry(resolved_ip, resolved_nm_port, resolved_client_port);
+            if (index < 0) {
+                fprintf(stderr, "Failed to store storage server metadata for %s:%d (registry full)\n", peer_ip, peer_port);
+                ProtocolMessage error;
+                memset(&error, 0, sizeof(error));
+                error.type = MSG_ERROR;
+                error.sender = ROLE_NAME_SERVER;
+                error.target = ROLE_STORAGE_SERVER;
+                error.payload_length = snprintf(error.payload, sizeof(error.payload), "status=fail;reason=registry_full");
+                if (error.payload_length < 0) error.payload_length = 0;
+                char errbuf[MAX_MSG_SIZE];
+                serialize_message(&error, errbuf);
+                if (send(ctx->fd, errbuf, strlen(errbuf), 0) < 0) {
+                    perror("send storage error");
+                }
+                return;
+            }
+
+            ctx->registered = true;
+            memset(&ctx->storage_info, 0, sizeof(ctx->storage_info));
+            strncpy(ctx->storage_info.ip, resolved_ip, sizeof(ctx->storage_info.ip) - 1);
+            ctx->storage_info.ip[sizeof(ctx->storage_info.ip) - 1] = '\0';
+            ctx->storage_info.nm_port = resolved_nm_port;
+            ctx->storage_info.client_port = resolved_client_port;
+            ctx->storage_info.active = true;
+            ctx->storage_registry_index = index;
+
+            ProtocolMessage ack;
+            memset(&ack, 0, sizeof(ack));
+            ack.type = MSG_ACK;
+            ack.sender = ROLE_NAME_SERVER;
+            ack.target = ROLE_STORAGE_SERVER;
+            ack.payload_length = snprintf(ack.payload, sizeof(ack.payload), "status=ok");
+            if (ack.payload_length < 0) ack.payload_length = 0;
+            char outbuf[MAX_MSG_SIZE];
+            serialize_message(&ack, outbuf);
+            if (send(ctx->fd, outbuf, strlen(outbuf), 0) < 0) {
+                perror("send storage ack");
+            }
+        }
+        return;
+    }
+
+    if (!ctx->registered) {
+        fprintf(stderr, "Storage server %s:%d sent message before REGISTER\n", peer_ip, peer_port);
+        return;
+    }
+
+    fprintf(stderr, "Unhandled storage message type from %s:%d\n", peer_ip, peer_port);
+}
+
 static void *connection_thread(void *arg) {
     struct connection_ctx *ctx = (struct connection_ctx *)arg;
     if (!ctx) {
@@ -232,7 +743,6 @@ static void *connection_thread(void *arg) {
     int peer_port = 0;
     peer_ip_port((struct sockaddr *)&ctx->peer_addr, peer_ip, sizeof(peer_ip), &peer_port);
 
-    /* Buffer for assembling lines */
     const size_t BUF_CAP = MAX_MSG_SIZE;
     char *buf = malloc(BUF_CAP);
     if (!buf) {
@@ -242,124 +752,39 @@ static void *connection_thread(void *arg) {
     }
     size_t used = 0;
 
-    int seen_register = 0;
-    char username[MAX_USERNAME_LEN];
-    ssize_t r;
-
-    /* Set a reasonable recv timeout to avoid indefinite blocking if desired.
-     * Here we do not set socket timeouts, but we handle recv errors gracefully.
-     */
-
     while (1) {
         char tmp[1024];
-        r = recv(fd, tmp, sizeof(tmp), 0);
+        ssize_t r = recv(fd, tmp, sizeof(tmp), 0);
         if (r > 0) {
-            /* append to buffer, but avoid overflow */
             if (used + (size_t)r >= BUF_CAP - 1) {
-                /* message too large, reset buffer to avoid overflow */
                 used = 0;
             }
             memcpy(buf + used, tmp, (size_t)r);
             used += (size_t)r;
             buf[used] = '\0';
 
-            /* process complete lines delimited by '\\n' */
             char *line_start = buf;
             while (1) {
                 char *nl = memchr(line_start, '\n', (buf + used) - line_start);
                 if (!nl) break;
                 size_t line_len = (size_t)(nl - line_start);
-                /* make a null-terminated copy */
                 char line[MAX_MSG_SIZE];
                 if (line_len >= sizeof(line)) {
-                    /* skip this overly large line */
                     line_start = nl + 1;
                     continue;
                 }
                 memcpy(line, line_start, line_len);
                 line[line_len] = '\0';
 
-                /* If we haven't yet processed a REGISTER from this client, expect it now */
-                if (!seen_register) {
-                    ProtocolMessage pm;
-                    int rc = deserialize_message(line, &pm);
-                    /* Debug: show raw line and deserialize results to help diagnose empty payloads */
-                    fprintf(stderr, "DEBUG[%s]: raw line(%zu)='%s'\n",
-                            ctx->type == CONN_CLIENT ? "client" : "storage",
-                            strlen(line), line);
-                    fprintf(stderr, "DEBUG[%s]: deserialize rc=%d, payload_length=%d, payload='%s'\n",
-                            ctx->type == CONN_CLIENT ? "client" : "storage",
-                            rc, pm.payload_length, pm.payload);
-                    if (rc == 0) {
-                        if (ctx->type == CONN_CLIENT) {
-                            if (pm.type == MSG_REGISTER && pm.sender == ROLE_CLIENT && pm.target == ROLE_NAME_SERVER) {
-                                /* extract username */
-                                if (parse_username_from_body(pm.payload, username, sizeof(username)) == 0) {
-                                    printf("New client: username=%s, ip=%s, port=%d\n", username, peer_ip, peer_port);
-                                    fflush(stdout);
-                                    /* Send immediate ACK to client confirming registration */
-                                    ProtocolMessage ack;
-                                    memset(&ack, 0, sizeof(ack));
-                                    ack.type = MSG_ACK;
-                                    ack.sender = ROLE_NAME_SERVER;
-                                    ack.target = ROLE_CLIENT;
-                                    ack.payload_length = snprintf(ack.payload, sizeof(ack.payload), "status=ok;username=%s", username);
-                                    if (ack.payload_length < 0) ack.payload_length = 0;
-                                    char outbuf[MAX_MSG_SIZE];
-                                    serialize_message(&ack, outbuf);
-                                    ssize_t s = send(fd, outbuf, strlen(outbuf), 0);
-                                    if (s < 0) {
-                                        perror("send ack");
-                                    } else {
-                                        fprintf(stderr, "Sent ACK to %s:%d\n", peer_ip, peer_port);
-                                    }
-                                    seen_register = 1;
-                                } else {
-                                    fprintf(stderr, "Invalid REGISTER payload from %s:%d -> payload: '%s'\n",
-                                            peer_ip, peer_port, pm.payload ? pm.payload : "(null)");
-                                }
-                            } else {
-                                fprintf(stderr, "Expected client REGISTER from %s:%d, got different message\n",
-                                        peer_ip, peer_port);
-                            }
-                        } else {
-                            if (pm.type == MSG_REGISTER && pm.sender == ROLE_STORAGE_SERVER && pm.target == ROLE_NAME_SERVER) {
-                                if (handle_storage_registration_payload(&pm, peer_ip, peer_port) == 0) {
-                                    ProtocolMessage ack;
-                                    memset(&ack, 0, sizeof(ack));
-                                    ack.type = MSG_ACK;
-                                    ack.sender = ROLE_NAME_SERVER;
-                                    ack.target = ROLE_STORAGE_SERVER;
-                                    ack.payload_length = snprintf(ack.payload, sizeof(ack.payload), "status=ok");
-                                    if (ack.payload_length < 0) ack.payload_length = 0;
-                                    char outbuf[MAX_MSG_SIZE];
-                                    serialize_message(&ack, outbuf);
-                                    ssize_t s = send(fd, outbuf, strlen(outbuf), 0);
-                                    if (s < 0) {
-                                        perror("send ack");
-                                    }
-                                    seen_register = 1;
-                                }
-                            } else {
-                                fprintf(stderr, "Expected storage REGISTER from %s:%d, got different message\n",
-                                        peer_ip, peer_port);
-                            }
-                        }
-                    } else {
-                        /* Could not parse line as message; ignore */
-                        fprintf(stderr, "Malformed message from %s:%d\n", peer_ip, peer_port);
-                    }
+                if (ctx->type == CONN_CLIENT) {
+                    handle_client_message(ctx, peer_ip, peer_port, line);
                 } else {
-                    /* For this exercise, after REGISTER we simply continue reading until connection closes.
-                     * We could parse and handle other messages here as needed.
-                     */
+                    handle_storage_message(ctx, line, peer_ip, peer_port);
                 }
 
-                /* advance to after newline */
                 line_start = nl + 1;
             }
 
-            /* Move any trailing partial data to beginning of buffer */
             size_t remaining = (size_t)(buf + used - line_start);
             if (remaining > 0 && line_start != buf) {
                 memmove(buf, line_start, remaining);
@@ -367,13 +792,10 @@ static void *connection_thread(void *arg) {
             used = remaining;
             buf[used] = '\0';
         } else if (r == 0) {
-            /* connection closed by peer */
             break;
         } else {
-            /* recv error */
             if (errno == EINTR) continue;
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                /* nothing to read now, continue */
                 continue;
             }
             perror("recv");

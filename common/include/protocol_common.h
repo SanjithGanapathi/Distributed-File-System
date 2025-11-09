@@ -12,13 +12,13 @@
 // ENUMS for message types and roles
 // --------------------------------------------
 typedef enum {
-    MSG_REGISTER,
-    MSG_REQUEST,
-    MSG_RESPONSE,
-    MSG_ACK,
-    MSG_ERROR,
-    MSG_DATA,
-    MSG_STOP
+    MSG_REGISTER,  // used by client to initiate connection with server
+    MSG_REQUEST,    // client requests something - read or write operation
+    MSG_RESPONSE,   // response by the server
+    MSG_ACK,        // acknowledgement
+    MSG_ERROR,      // error while handling request
+    MSG_DATA,       // Data
+    MSG_STOP        // STOP / end connection
 } MessageType;
 
 typedef enum {
@@ -87,10 +87,17 @@ static inline int deserialize_message(const char *buffer, ProtocolMessage *msg) 
         return -1;
 
     const char *payload_start = strchr(buffer, '|');
-    for (int i = 0, count = 0; payload_start && i < 4; ++i)
+    /* advance to the '|' before payload: three '|' separators precede the payload field */
+    for (int i = 0; payload_start && i < 3; ++i)
         payload_start = strchr(payload_start + 1, '|');
-    if (payload_start)
+    if (payload_start) {
+        /* copy payload safely and ensure NUL-termination */
         strncpy(msg->payload, payload_start + 1, MAX_PAYLOAD_SIZE - 1);
+        msg->payload[MAX_PAYLOAD_SIZE - 1] = '\0';
+    } else {
+        /* no payload found -> empty string */
+        msg->payload[0] = '\0';
+    }
 
     // Map type strings to enums
     if (strcmp(type_str, "REGISTER") == 0) msg->type = MSG_REGISTER;

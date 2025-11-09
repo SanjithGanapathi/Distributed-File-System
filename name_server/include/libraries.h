@@ -12,6 +12,7 @@
 #include <stdlib.h>   // Standard Utilities (malloc, free, exit, atoi)
 #include <string.h>   // String Manipulation (strcpy, strcmp, memset, strtok)
 #include <ctype.h>    // Character classification helpers (isdigit, isalpha)
+#include <stdbool.h>  // Boolean type
 #include <errno.h>    // For accessing the 'errno' global variable
 
 /* --- Networking (TCP/IP Sockets) --- */
