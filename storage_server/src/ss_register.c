@@ -4,6 +4,7 @@
 #include "protocol_common.h"
 #include "protocol_util.h"
 #include "log_common.h"
+#include "ss_ip.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -62,8 +63,16 @@ int ss_register_with_nm(const char *nm_host, uint16_t nm_port,
     const char *fileptrs[MAX_FILES];
     for (int i = 0; i < file_count; ++i) fileptrs[i] = filebuf[i];
 
+    char adv_ip[64];
+    const char *use_ip = ss_ip;
+    if (strcmp(use_ip, "auto") == 0 || strcmp(use_ip, "127.0.0.1") == 0 || strcmp(use_ip, "localhost") == 0 || strcmp(use_ip, "0.0.0.0") == 0) {
+        if (ss_pick_ipv4_for_target(nm_host, nm_port, adv_ip, sizeof(adv_ip)) == 0) {
+            use_ip = adv_ip;
+        }
+    }
+
     char payload[MAX_PAYLOAD_SIZE];
-    if (build_ss_register_payload(payload, sizeof(payload), ss_ip, ss_nm_port, ss_client_port, fileptrs, file_count) != 0) {
+    if (build_ss_register_payload(payload, sizeof(payload), use_ip, ss_nm_port, ss_client_port, fileptrs, file_count) != 0) {
         log_error("REGISTER_PREP", "payload build failed");
         return -1;
     }
@@ -87,7 +96,7 @@ int ss_register_with_nm(const char *nm_host, uint16_t nm_port,
     serialize_message(&msg, line);
 
     char logline[256];
-    snprintf(logline, sizeof(logline), "nm=%s:%u files=%d", nm_host, (unsigned)nm_port, file_count);
+    snprintf(logline, sizeof(logline), "nm=%s:%u ip=%s files=%d", nm_host, (unsigned)nm_port, use_ip, file_count);
     log_info("REGISTER_SEND", logline);
 
     if (ss_send_line(s, line) != 0) {

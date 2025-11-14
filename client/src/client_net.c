@@ -2,8 +2,15 @@
 #include "client_net.h"
 #include <stdio.h>
 #include <string.h>
+#include <signal.h>
+#include <signal.h>
 
-int net_init(void) { return 0; }
+int net_init(void) {
+#ifdef SIGPIPE
+    signal(SIGPIPE, SIG_IGN);
+#endif
+    return 0;
+}
 void net_cleanup(void) {}
 
 void net_close(sock_t s) { close(s); }
@@ -41,7 +48,11 @@ int tcp_connect(const char *host, uint16_t port, sock_t *out_sock) {
 int send_all(sock_t s, const char *data, size_t len) {
     size_t sent = 0;
     while (sent < len) {
+#ifdef MSG_NOSIGNAL
+        ssize_t n = send(s, data + sent, len - sent, MSG_NOSIGNAL);
+#else
         ssize_t n = send(s, data + sent, len - sent, 0);
+#endif
         if (n < 0) return -1;
         if (n == 0) return -1;
         sent += (size_t)n;

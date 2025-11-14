@@ -7,6 +7,8 @@
 #include "client_net.h"
 #include "client_parser.h"
 #include "client_handlers.h"
+#include "client_context.h"
+#include "client_log.h"
 
 static void trim_newline(char *s) {
     if (!s) return;
@@ -69,6 +71,8 @@ int main(int argc, char **argv) {
         return 1;
     }
     trim_newline(username);
+    client_set_username(username);
+    client_log_init("client.log");
 
     sock_t s;
     if (tcp_connect(host, port, &s) != 0) {
@@ -114,5 +118,6 @@ int main(int argc, char **argv) {
 
     net_close(s);
     net_cleanup();
+    client_log_close();
     return 0;
 }

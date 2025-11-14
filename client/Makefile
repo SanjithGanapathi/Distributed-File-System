@@ -6,7 +6,10 @@ LDFLAGS :=
 SRC := src/main.c \
        src/client_net.c \
        src/client_parser.c \
-       src/client_handlers.c
+       src/client_handlers.c \
+       src/client_context.c \
+       src/client_log.c \
+       src/client_nm.c
 
 TARGET := client
 
