@@ -307,3 +307,20 @@ int permissions_get(struct FileMetadata* meta, const char* username) {
 
     return 0; // Not found, default to no access
 }
+
+int permissions_remove(struct FileMetadata* meta, const char* username) {
+    if (!meta || !username) return 0;
+    struct PermissionEntry* prev = NULL;
+    struct PermissionEntry* node = meta->permissions_head;
+    while (node != NULL) {
+        if (strcmp(node->username, username) == 0) {
+            if (prev) prev->next = node->next; else meta->permissions_head = node->next;
+            free(node->username);
+            free(node);
+            return 1;
+        }
+        prev = node;
+        node = node->next;
+    }
+    return 0;
+}

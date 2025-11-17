@@ -10,6 +10,7 @@ SOURCES = $(SRCDIR)/nm_main.c \
            $(SRCDIR)/nm_storage.c \
            $(SRCDIR)/nm_utils.c \
            $(SRCDIR)/nm_helpers.c \
+           $(SRCDIR)/nm_info.c \
            $(SRCDIR)/hashtable.c
 TARGET = nm_server
 

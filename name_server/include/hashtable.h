@@ -37,6 +37,7 @@ struct FileMetadata {
     time_t time_of_creation;
     time_t last_edit_time;
     char* creator_username;
+    int filesize; 
     /**
      * @brief The head of the permissions list (map 'g').
      * If NULL, no specific permissions are set.
@@ -138,6 +139,14 @@ int permissions_set(struct FileMetadata* meta, const char* username, int permiss
  * @return The user's permission level, or 0 (No Access) if not found.
  */
 int permissions_get(struct FileMetadata* meta, const char* username);
+
+/**
+ * @brief Removes a user's permission entry from a specific file.
+ * @param meta A pointer to the 'struct FileMetadata'.
+ * @param username The user to remove.
+ * @return 1 if removed, 0 if not found.
+ */
+int permissions_remove(struct FileMetadata* meta, const char* username);
 
 
 #endif // HASHTABLE_H

@@ -3,6 +3,7 @@
 #include "../include/nm_storage.h"
 #include "../include/hashtable.h"
 #include "../include/nm_helpers.h"
+#include "../include/nm_info.h"
 
 static bool file_metadata_exists(const char *filename) {
     if (!filename || !*filename) {
@@ -15,6 +16,51 @@ static bool file_metadata_exists(const char *filename) {
     }
     pthread_mutex_unlock(&g_file_table_lock);
     return exists;
+}
+
+static int parse_acl_command(const char *payload,
+                             char *op_out, size_t op_out_len,
+                             int *perm_out,
+                             char *filename_out, size_t filename_out_len,
+                             char *user_out, size_t user_out_len) {
+    if (!payload || !op_out || !filename_out || !user_out || !perm_out) return -1;
+    char buf[MAX_PAYLOAD_SIZE];
+    strncpy(buf, payload, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = '\0';
+    trim_trailing_whitespace(buf);
+
+    char *saveptr = NULL;
+    char *t1 = strtok_r(buf, " \t\r\n", &saveptr);
+    if (!t1) return -1;
+    for (char *p = t1; *p; ++p) *p = (char)toupper((unsigned char)*p);
+
+    if (strcmp(t1, "ADDACCESS") == 0) {
+        char *flag = strtok_r(NULL, " \t\r\n", &saveptr);
+        char *fname = strtok_r(NULL, " \t\r\n", &saveptr);
+        char *uname = strtok_r(NULL, " \t\r\n", &saveptr);
+        if (!flag || !fname || !uname) return -1;
+        if (strcmp(flag, "-R") == 0) {
+            *perm_out = 1;
+        } else if (strcmp(flag, "-W") == 0) {
+            *perm_out = 2;
+        } else {
+            return -2;
+        }
+        strncpy(op_out, "ADDACCESS", op_out_len - 1); op_out[op_out_len - 1] = '\0';
+        strncpy(filename_out, fname, filename_out_len - 1); filename_out[filename_out_len - 1] = '\0';
+        strncpy(user_out, uname, user_out_len - 1); user_out[user_out_len - 1] = '\0';
+        return 0;
+    } else if (strcmp(t1, "REMACCESS") == 0) {
+        char *fname = strtok_r(NULL, " \t\r\n", &saveptr);
+        char *uname = strtok_r(NULL, " \t\r\n", &saveptr);
+        if (!fname || !uname) return -1;
+        *perm_out = 0;
+        strncpy(op_out, "REMACCESS", op_out_len - 1); op_out[op_out_len - 1] = '\0';
+        strncpy(filename_out, fname, filename_out_len - 1); filename_out[filename_out_len - 1] = '\0';
+        strncpy(user_out, uname, user_out_len - 1); user_out[user_out_len - 1] = '\0';
+        return 0;
+    }
+    return -1;
 }
 
 static int record_file_metadata(const char *filename,
@@ -190,6 +236,73 @@ void nm_handle_client_message(struct connection_ctx *ctx,
         char owner[MAX_USERNAME_LEN] = "";
 
         if (extract_payload_value(pm.payload, "cmd", cmd, sizeof(cmd)) != 0) {
+            /* Try INFO plain-text first: "INFO <filename>" */
+            int info_rc = nm_try_handle_info_plain(ctx, fd, peer_ip, peer_port, pm.payload);
+            if (info_rc != 0) {
+                /* handled (1) or parse error (-1) both return immediately */
+                return;
+            }
+
+            /* Try ACL-style commands: ADDACCESS / REMACCESS */
+            char op[16] = ""; int acl_perm = 0;
+            char acl_file[MAX_FILENAME_LEN] = "";
+            char acl_user[MAX_USERNAME_LEN] = "";
+            if (parse_acl_command(pm.payload, op, sizeof(op), &acl_perm,
+                                  acl_file, sizeof(acl_file),
+                                  acl_user, sizeof(acl_user)) == 0) {
+                /* Validate file exists */
+                pthread_mutex_lock(&g_file_table_lock);
+                if (!g_file_table) {
+                    pthread_mutex_unlock(&g_file_table_lock);
+                    send_client_error(fd, "file_not_found", NULL);
+                    return;
+                }
+                struct FileMetadata *meta = ht_get(g_file_table, acl_file);
+                if (!meta) {
+                    pthread_mutex_unlock(&g_file_table_lock);
+                    send_client_error(fd, "file_not_found", NULL);
+                    return;
+                }
+                const char *creator = meta->creator_username ? meta->creator_username : "";
+                const char *actor = ctx->client_username;
+                if (!actor || !*actor || strcmp(actor, creator) != 0) {
+                    pthread_mutex_unlock(&g_file_table_lock);
+                    send_client_error(fd, "not_creator", NULL);
+                    return;
+                }
+
+                int ok = 1;
+                if (strcmp(op, "ADDACCESS") == 0) {
+                    /* Do not reduce owner's permission; if target is creator, keep owner */
+                    if (creator[0] && strcmp(acl_user, creator) == 0) {
+                        /* no-op, still ack */
+                    } else {
+                        ok = permissions_set(meta, acl_user, acl_perm);
+                    }
+                    meta->last_edit_time = time(NULL);
+                } else if (strcmp(op, "REMACCESS") == 0) {
+                    if (creator[0] && strcmp(acl_user, creator) == 0) {
+                        pthread_mutex_unlock(&g_file_table_lock);
+                        send_client_error(fd, "cannot_remove_creator", NULL);
+                        return;
+                    }
+                    (void)permissions_remove(meta, acl_user); /* ok even if not present */
+                    meta->last_edit_time = time(NULL);
+                }
+                pthread_mutex_unlock(&g_file_table_lock);
+
+                if (!ok) {
+                    send_client_error(fd, "acl_update_failed", NULL);
+                    return;
+                }
+
+                char ack_payload[256];
+                snprintf(ack_payload, sizeof(ack_payload),
+                         "status=ok;op=%s;filename=%s;user=%s",
+                         op, acl_file, acl_user);
+                send_client_ack(fd, ack_payload);
+                return;
+            }
             fprintf(stderr, "Client request missing cmd field from %s:%d\n", peer_ip, peer_port);
             return;
         }
@@ -199,11 +312,13 @@ void nm_handle_client_message(struct connection_ctx *ctx,
 
         bool is_create = (strcmp(cmd, "CREATE") == 0);
         bool is_delete = (strcmp(cmd, "DELETE") == 0);
-        bool is_write = (strcmp(cmd, "WRITE") == 0);
-        bool is_undo = (strcmp(cmd, "UNDO") == 0);
-        bool is_read = (strcmp(cmd, "READ") == 0);
+        bool is_write  = (strcmp(cmd, "WRITE")  == 0);
+        bool is_undo   = (strcmp(cmd, "UNDO")   == 0);
+        bool is_read   = (strcmp(cmd, "READ")   == 0);
+        bool is_stream = (strcmp(cmd, "STREAM") == 0);
+        bool is_info   = (strcmp(cmd, "INFO")   == 0);
 
-        if (!is_create && !is_delete && !is_write && !is_undo && !is_read) {
+        if (!is_create && !is_delete && !is_write && !is_undo && !is_read && !is_stream && !is_info) {
             fprintf(stderr, "Unsupported client command '%s' from %s:%d\n", cmd, peer_ip, peer_port);
             char extra[128];
             snprintf(extra, sizeof(extra), "cmd=%s", cmd);
@@ -217,7 +332,16 @@ void nm_handle_client_message(struct connection_ctx *ctx,
             extract_payload_value(pm.payload, "user", owner, sizeof(owner));
         }
 
-        if (is_write || is_undo || is_read) {
+        if (is_info) {
+            if (!filename[0]) {
+                send_client_error(fd, "missing_filename", NULL);
+                return;
+            }
+            (void)nm_handle_info(ctx, fd, peer_ip, peer_port, filename);
+            return;
+        }
+
+        if (is_write || is_undo || is_read || is_stream) {
             if (!filename[0]) {
                 fprintf(stderr, "%s request missing filename from %s:%d\n", cmd, peer_ip, peer_port);
                 send_client_error(fd, "missing_filename", NULL);
