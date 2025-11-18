@@ -80,22 +80,27 @@ static inline void serialize_message(const ProtocolMessage *msg, char *buffer) {
 // --------------------------------------------
 static inline int deserialize_message(const char *buffer, ProtocolMessage *msg) {
     char type_str[32], sender_str[32], target_str[32];
-    int len = 0;
 
     if (sscanf(buffer, "%31[^|]|%31[^|]|%31[^|]|%d|", 
                type_str, sender_str, target_str, &msg->payload_length) != 4)
         return -1;
 
-    const char *payload_start = strchr(buffer, '|');
-    /* advance to the '|' before payload: three '|' separators precede the payload field */
-    for (int i = 0; payload_start && i < 3; ++i)
-        payload_start = strchr(payload_start + 1, '|');
-    if (payload_start) {
-        /* copy payload safely and ensure NUL-termination */
-        strncpy(msg->payload, payload_start + 1, MAX_PAYLOAD_SIZE - 1);
-        msg->payload[MAX_PAYLOAD_SIZE - 1] = '\0';
+    const char *p = buffer;
+    int pipes = 0;
+    while (pipes < 4 && p) {
+        const char *next = strchr(p, '|');
+        if (!next) { p = NULL; break; }
+        p = next + 1;
+        ++pipes;
+    }
+    if (p) {
+        size_t rest_len = strlen(p);
+        size_t copy_len = (size_t)msg->payload_length;
+        if (copy_len > rest_len) copy_len = rest_len;
+        if (copy_len > MAX_PAYLOAD_SIZE - 1) copy_len = MAX_PAYLOAD_SIZE - 1;
+        memcpy(msg->payload, p, copy_len);
+        msg->payload[copy_len] = '\0';
     } else {
-        /* no payload found -> empty string */
         msg->payload[0] = '\0';
     }
 

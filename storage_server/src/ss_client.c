@@ -1,0 +1,427 @@
+#define _POSIX_C_SOURCE 200112L
+#include "ss_client.h"
+#include "ss_net.h"
+#include "ss_text.h"
+#include "ss_locks.h"
+#include "ss_history.h"
+#include "log_common.h"
+
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <ctype.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
+#include <time.h>
+#include <pwd.h>
+#include <grp.h>
+
+typedef struct { ss_sock_t s; char storage_root[512]; } session_arg_t;
+
+static pthread_mutex_t g_owner_mu = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t g_owner_seq = 0;
+static uint64_t alloc_owner_id(void) {
+    pthread_mutex_lock(&g_owner_mu);
+    uint64_t v = ++g_owner_seq;
+    pthread_mutex_unlock(&g_owner_mu);
+    return v;
+}
+
+static void trim(char *s) {
+    if (!s) return;
+    size_t n = strlen(s);
+    while (n > 0 && (s[n-1] == '\n' || s[n-1] == '\r' || isspace((unsigned char)s[n-1]))) s[--n] = '\0';
+}
+
+static int handle_read(ss_sock_t s, const char *root, const char *filename) {
+    SSTextDoc doc; memset(&doc, 0, sizeof(doc));
+    int tl = ss_text_load(root, filename, &doc);
+    if (tl != 0) {
+        if (tl == -2) ss_send_line(s, "ERROR: FILE_NOT_FOUND");
+        else ss_send_line(s, "ERROR: IO_ERROR");
+        return -1;
+    }
+    if (ss_send_line(s, "OK") != 0) { ss_text_free(&doc); return -1; }
+    char *buf = NULL; size_t bl = 0;
+    if (ss_text_to_string(&doc, &buf, &bl) == 0 && buf) {
+        (void)ss_send_line(s, buf);
+        free(buf);
+    } else {
+        (void)ss_send_line(s, "");
+    }
+    (void)ss_send_line(s, "DONE");
+    ss_text_free(&doc);
+    return 0;
+}
+
+static int handle_stream(ss_sock_t s, const char *root, const char *filename) {
+    SSTextDoc doc; memset(&doc, 0, sizeof(doc));
+    int tl = ss_text_load(root, filename, &doc);
+    if (tl != 0) {
+        if (tl == -2) ss_send_line(s, "ERROR: FILE_NOT_FOUND");
+        else ss_send_line(s, "ERROR: IO_ERROR");
+        return -1;
+    }
+    if (ss_send_line(s, "OK") != 0) { ss_text_free(&doc); return -1; }
+    for (int i = 0; i < doc.count; ++i) {
+        SSSentence *sen = &doc.sentences[i];
+        for (int w = 0; w < sen->count; ++w) {
+            (void)ss_send_line(s, sen->words[w]);
+            usleep(100000);
+        }
+    }
+    (void)ss_send_line(s, "DONE");
+    ss_text_free(&doc);
+    return 0;
+}
+
+static int handle_undo(ss_sock_t s, const char *root, const char *filename) {
+    uint64_t owner = alloc_owner_id();
+    if (ss_lock_file_acquire(filename, owner, 5000) != 0) {
+        ss_send_line(s, "ERROR: LOCK_BUSY");
+        return -1;
+    }
+    char *snap = NULL; size_t slen = 0;
+    int pr = ss_history_pop(filename, &snap, &slen);
+    if (pr != 0) {
+        ss_lock_file_release(filename, owner);
+        ss_send_line(s, "ERROR: NO_HISTORY");
+        return 1;
+    }
+    int wr = ss_text_write_file_atomic(root, filename, snap, slen);
+    free(snap);
+    ss_lock_file_release(filename, owner);
+    if (wr != 0) { ss_send_line(s, "ERROR: IO_ERROR"); return -1; }
+    ss_send_line(s, "OK");
+    return 0;
+}
+
+static void format_permissions(mode_t mode, char *buf, size_t cap) {
+    if (!buf || cap < 11) return;
+    buf[0] = S_ISDIR(mode) ? 'd' : (S_ISLNK(mode) ? 'l' : '-');
+    buf[1] = (mode & S_IRUSR) ? 'r' : '-';
+    buf[2] = (mode & S_IWUSR) ? 'w' : '-';
+    buf[3] = (mode & S_IXUSR) ? 'x' : '-';
+    buf[4] = (mode & S_IRGRP) ? 'r' : '-';
+    buf[5] = (mode & S_IWGRP) ? 'w' : '-';
+    buf[6] = (mode & S_IXGRP) ? 'x' : '-';
+    buf[7] = (mode & S_IROTH) ? 'r' : '-';
+    buf[8] = (mode & S_IWOTH) ? 'w' : '-';
+    buf[9] = (mode & S_IXOTH) ? 'x' : '-';
+    buf[10] = '\0';
+}
+
+static void format_size(off_t size, char *buf, size_t cap) {
+    if (!buf || cap == 0) return;
+    if (size < 1024) {
+        snprintf(buf, cap, "%lld bytes", (long long)size);
+    } else if (size < 1024 * 1024) {
+        snprintf(buf, cap, "%.2f KB (%lld bytes)", size / 1024.0, (long long)size);
+    } else if (size < 1024 * 1024 * 1024) {
+        snprintf(buf, cap, "%.2f MB (%lld bytes)", size / (1024.0 * 1024.0), (long long)size);
+    } else {
+        snprintf(buf, cap, "%.2f GB (%lld bytes)", size / (1024.0 * 1024.0 * 1024.0), (long long)size);
+    }
+}
+
+static int handle_info(ss_sock_t s, const char *root, const char *filename) {
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s", root, filename);
+    
+    struct stat st;
+    if (stat(path, &st) != 0) {
+        ss_send_line(s, "ERROR: FILE_NOT_FOUND");
+        return -1;
+    }
+    
+    char line[2048];
+    char perms[12];
+    char size_str[128];
+    char time_buf[64];
+    
+    // Format permissions
+    format_permissions(st.st_mode, perms, sizeof(perms));
+    
+    // Format size
+    format_size(st.st_size, size_str, sizeof(size_str));
+    
+    // Send header
+    snprintf(line, sizeof(line), "=== File Information: %s ===", filename);
+    ss_send_line(s, line);
+    
+    // Send file type
+    const char *ftype = S_ISREG(st.st_mode) ? "Regular File" : 
+                        S_ISDIR(st.st_mode) ? "Directory" : 
+                        S_ISLNK(st.st_mode) ? "Symbolic Link" : "Other";
+    snprintf(line, sizeof(line), "Type:        %s", ftype);
+    ss_send_line(s, line);
+    
+    // Send size
+    snprintf(line, sizeof(line), "Size:        %s", size_str);
+    ss_send_line(s, line);
+    
+    // Send permissions
+    snprintf(line, sizeof(line), "Permissions: %s (octal: %04o)", perms, st.st_mode & 0777);
+    ss_send_line(s, line);
+    
+    // Send inode
+    snprintf(line, sizeof(line), "Inode:       %lld", (long long)st.st_ino);
+    ss_send_line(s, line);
+    
+    // Send links
+    snprintf(line, sizeof(line), "Links:       %lld", (long long)st.st_nlink);
+    ss_send_line(s, line);
+    
+    // Send owner/group
+    struct passwd *pw = getpwuid(st.st_uid);
+    struct group *gr = getgrgid(st.st_gid);
+    snprintf(line, sizeof(line), "Owner:       %s (UID: %d)", pw ? pw->pw_name : "unknown", (int)st.st_uid);
+    ss_send_line(s, line);
+    snprintf(line, sizeof(line), "Group:       %s (GID: %d)", gr ? gr->gr_name : "unknown", (int)st.st_gid);
+    ss_send_line(s, line);
+    
+    // Send access time
+    strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_atime));
+    snprintf(line, sizeof(line), "Last Access: %s", time_buf);
+    ss_send_line(s, line);
+    
+    // Send modification time
+    strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_mtime));
+    snprintf(line, sizeof(line), "Last Modify: %s", time_buf);
+    ss_send_line(s, line);
+    
+    // Send status change time
+    strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_ctime));
+    snprintf(line, sizeof(line), "Last Change: %s", time_buf);
+    ss_send_line(s, line);
+    
+    // Send block info
+    snprintf(line, sizeof(line), "Blocks:      %lld x 512 bytes", (long long)st.st_blocks);
+    ss_send_line(s, line);
+    
+    // Send device info
+    #ifdef major
+    snprintf(line, sizeof(line), "Device:      %lld,%lld", (long long)major(st.st_dev), (long long)minor(st.st_dev));
+    #else
+    snprintf(line, sizeof(line), "Device:      %llu", (unsigned long long)st.st_dev);
+    #endif
+    ss_send_line(s, line);
+    
+    ss_send_line(s, "DONE");
+    return 0;
+}
+
+static void* client_session(void *argp) {
+    session_arg_t *arg = (session_arg_t*)argp;
+    ss_sock_t s = arg->s;
+    char storage_root[512];
+    strncpy(storage_root, arg->storage_root, sizeof(storage_root)-1);
+    storage_root[sizeof(storage_root)-1] = '\0';
+    free(arg);
+
+    log_info("DEBUG_CLIENT", "session thread started");
+    char line[2048];
+    int r = ss_recv_line(s, line, sizeof(line));
+    log_info("DEBUG_CLIENT", "received command line");
+    if (r <= 0) { ss_net_close(s); return NULL; }
+    trim(line);
+
+    if (strncmp(line, "READ ", 5) == 0) {
+        const char *fn = line + 5;
+        handle_read(s, storage_root, fn);
+        ss_net_close(s);
+        return NULL;
+    }
+    if (strncmp(line, "STREAM ", 7) == 0) {
+        const char *fn = line + 7;
+        handle_stream(s, storage_root, fn);
+        ss_net_close(s);
+        return NULL;
+    }
+    if (strncmp(line, "UNDO ", 5) == 0) {
+        const char *fn = line + 5;
+        handle_undo(s, storage_root, fn);
+        ss_net_close(s);
+        return NULL;
+    }
+    if (strncmp(line, "INFO ", 5) == 0) {
+        const char *fn = line + 5;
+        handle_info(s, storage_root, fn);
+        ss_net_close(s);
+        return NULL;
+    }
+    if (strncmp(line, "WRITE ", 6) == 0) {
+        log_info("DEBUG_CLIENT", "WRITE command detected");
+        char filename[256] = ""; int sentence_no = -1;
+        if (sscanf(line + 6, "%255s %d", filename, &sentence_no) != 2) {
+            ss_send_line(s, "ERROR: BAD_REQUEST");
+            ss_net_close(s);
+            return NULL;
+        }
+        log_info("DEBUG_CLIENT", "WRITE parsing OK, loading file");
+        SSTextDoc doc; memset(&doc, 0, sizeof(doc));
+        int tl = ss_text_load(storage_root, filename, &doc);
+        log_info("DEBUG_CLIENT", "ss_text_load returned");
+        if (tl != 0) {
+            if (tl == -2) ss_send_line(s, "ERROR: FILE_NOT_FOUND");
+            else ss_send_line(s, "ERROR: IO_ERROR");
+            ss_net_close(s);
+            return NULL;
+        }
+        if (doc.count == 0 && sentence_no == 0) {
+            SSSentence ns; memset(&ns, 0, sizeof(ns));
+            SSSentence *arr = (SSSentence*)realloc(doc.sentences, sizeof(SSSentence) * (doc.count + 1));
+            if (arr) { doc.sentences = arr; doc.sentences[doc.count] = ns; doc.count += 1; }
+        }
+        if (sentence_no < 0 || sentence_no >= doc.count) {
+            ss_send_line(s, "ERROR: INVALID_SENTENCE");
+            ss_text_free(&doc);
+            ss_net_close(s);
+            return NULL;
+        }
+        uint64_t owner = alloc_owner_id();
+        if (ss_lock_write_acquire(filename, sentence_no, owner, 5000) != 0) {
+            ss_send_line(s, "ERROR: LOCK_BUSY");
+            ss_text_free(&doc);
+            ss_net_close(s);
+            return NULL;
+        }
+        log_info("DEBUG_CLIENT", "sending OK to client");
+        if (ss_send_line(s, "OK") != 0) {
+            ss_lock_release_all(owner);
+            ss_text_free(&doc);
+            ss_net_close(s);
+            return NULL;
+        }
+        log_info("DEBUG_CLIENT", "sent OK, entering write loop");
+        for (;;) {
+            int rr = ss_recv_line(s, line, sizeof(line));
+            if (rr <= 0) {
+                log_info("DEBUG_CLIENT", "write loop recv failed/closed");
+                ss_lock_release_all(owner);
+                ss_text_free(&doc);
+                ss_net_close(s);
+                return NULL;
+            }
+            trim(line);
+            log_info("WRITE_UPDATE_RECV", line);
+            if (strcmp(line, "ETIRW") == 0) {
+                log_info("DEBUG_CLIENT", "ETIRW received, acquiring file lock for commit");
+                if (ss_lock_file_acquire(filename, owner, 5000) != 0) {
+                    ss_lock_release_all(owner);
+                    ss_text_free(&doc);
+                    ss_send_line(s, "ERROR: LOCK_BUSY");
+                    ss_net_close(s);
+                    return NULL;
+                }
+                log_info("DEBUG_CLIENT", "file lock acquired for commit");
+                char *old = NULL; size_t old_len = 0;
+                int rf = ss_text_read_file(storage_root, filename, &old, &old_len);
+                {
+                    char d[128]; snprintf(d, sizeof(d), "read_file rc=%d old_len=%zu", rf, old_len);
+                    log_info("DEBUG_COMMIT", d);
+                }
+                if (rf != 0) { old = strdup(""); old_len = 0; }
+                if (old) {
+                    int pr = ss_history_push(filename, old, old_len);
+                    {
+                        char d[128]; snprintf(d, sizeof(d), "history_push rc=%d", pr);
+                        log_info("DEBUG_COMMIT", d);
+                    }
+                    free(old);
+                }
+                log_info("DEBUG_CLIENT", "starting commit");
+                int cr = ss_text_commit(&doc, storage_root, filename);
+                {
+                    char d[64]; snprintf(d, sizeof(d), "commit rc=%d", cr);
+                    log_info("DEBUG_COMMIT", d);
+                }
+                ss_lock_file_release(filename, owner);
+                ss_lock_release_all(owner);
+                ss_text_free(&doc);
+                if (cr == 0) {
+                    ss_send_line(s, "OK");
+                } else {
+                    ss_send_line(s, "ERROR: COMMIT_FAIL");
+                }
+                ss_net_close(s);
+                return NULL;
+            }
+            int idx = -1; int pos = 0;
+            if (sscanf(line, "%d %n", &idx, &pos) >= 1 && idx >= 0) {
+                const char *content = line + pos;
+                while (*content == ' ') content++;
+                if (!content) content = "";
+                size_t content_len = strlen(content);
+                char dbg[128]; snprintf(dbg, sizeof(dbg), "parsed idx=%d pos=%d", idx, pos);
+                log_info("WRITE_UPDATE_PARSE", dbg);
+                char dbg2[128]; snprintf(dbg2, sizeof(dbg2), "apply idx=%d", idx);
+                log_info("WRITE_UPDATE_APPLY", dbg2);
+                int ar = ss_text_apply_n(&doc, sentence_no, idx, content, content_len);
+                char dbg3[128]; snprintf(dbg3, sizeof(dbg3), "apply rc=%d", ar);
+                log_info("WRITE_UPDATE_RESULT", dbg3);
+                if (ar != 0) {
+                    // abort session on invalid index or apply failure
+                    ss_lock_release_all(owner);
+                    ss_text_free(&doc);
+                    ss_net_close(s);
+                    return NULL;
+                }
+            }
+        }
+    }
+
+    ss_send_line(s, "ERROR: UNKNOWN_CMD");
+    ss_net_close(s);
+    return NULL;
+}
+
+int ss_client_server_run(uint16_t client_port, const char *storage_root) {
+    if (!storage_root) return -1;
+    ss_sock_t ls;
+    if (ss_tcp_listen(client_port, 16, &ls) != 0) {
+        log_error("CLIENT_LISTEN", "failed to bind/listen");
+        return -1;
+    }
+    log_info("DEBUG_CLIENT", "locks and history init start");
+    ss_locks_init();
+    ss_history_init();
+    log_info("DEBUG_CLIENT", "locks and history init done");
+
+    char msg[128]; snprintf(msg, sizeof(msg), "listening client_port=%u", (unsigned)client_port);
+    log_info("CLIENT_READY", msg);
+
+    for (;;) {
+        log_info("DEBUG_CLIENT", "accept loop iteration");
+        ss_sock_t s; char ip[64] = {0}; uint16_t port = 0;
+        if (ss_tcp_accept(ls, &s, ip, sizeof(ip), &port) != 0) {
+            log_error("CLIENT_ACCEPT", "accept failed");
+            continue;
+        }
+        log_info("DEBUG_CLIENT", "client connected, spawning session");
+        session_arg_t *arg = (session_arg_t*)malloc(sizeof(*arg));
+        if (!arg) { ss_net_close(s); continue; }
+        arg->s = s;
+        strncpy(arg->storage_root, storage_root, sizeof(arg->storage_root)-1);
+        arg->storage_root[sizeof(arg->storage_root)-1] = '\0';
+        pthread_t th;
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, 2 * 1024 * 1024);  // 2MB stack
+        if (pthread_create(&th, &attr, client_session, (void*)arg) == 0) {
+            pthread_attr_destroy(&attr);
+            pthread_detach(th);
+            log_info("DEBUG_CLIENT", "session thread spawned");
+        } else {
+            ss_net_close(s);
+            free(arg);
+        }
+    }
+
+    // never reached
+    // ss_net_close(ls);
+    // return 0;
+}
