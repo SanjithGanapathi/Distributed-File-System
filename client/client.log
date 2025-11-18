@@ -130,3 +130,82 @@
 2025-11-14 07:34:43 [CLIENT][pid=583422] INFO WRITE commit OK
 2025-11-14 07:38:57 [CLIENT][pid=589846] INFO NM_ACK CREATE_OK file=working.txt
 2025-11-14 07:39:28 [CLIENT][pid=589846] INFO WRITE commit OK
+2025-11-17 12:16:31 [CLIENT][pid=931671] INFO NM_ACK CREATE_OK file=name.tx
+2025-11-17 12:16:38 [CLIENT][pid=931671] INFO NM_ACK CREATE_OK file=good.txt
+2025-11-17 12:17:24 [CLIENT][pid=931671] INFO WRITE commit OK
+2025-11-17 12:17:57 [CLIENT][pid=931671] ERROR WRITE ERROR: INVALID_SENTENCE
+2025-11-17 12:18:30 [CLIENT][pid=931671] INFO WRITE commit OK
+2025-11-17 12:18:54 [CLIENT][pid=931671] INFO WRITE commit OK
+2025-11-17 12:19:12 [CLIENT][pid=931671] INFO WRITE commit OK
+2025-11-17 12:48:08 [CLIENT][pid=932698] INFO NM_ACK CREATE_OK file=testingInfo.txt
+2025-11-17 12:49:21 [CLIENT][pid=932698] INFO WRITE commit OK
+2025-11-17 12:49:43 [CLIENT][pid=932698] ERROR NM_IO STREAM transport/parse error
+2025-11-17 12:50:10 [CLIENT][pid=932698] ERROR NM_IO STREAM transport/parse error
+2025-11-17 12:50:20 [CLIENT][pid=932698] ERROR NM_IO INFO transport/parse error
+2025-11-17 18:56:38 [CLIENT][pid=932879] INFO NM_ACK DELETE_OK file=working.txt
+2025-11-17 18:57:24 [CLIENT][pid=932879] INFO NM_ACK DELETE_OK file=name.tx
+2025-11-17 19:05:04 [CLIENT][pid=933400] INFO NM_ACK CREATE_OK file=name.txt
+2025-11-17 19:06:24 [CLIENT][pid=933400] INFO WRITE commit OK
+2025-11-18 04:01:12 [CLIENT][pid=934186] ERROR READ ERROR: FILE_NOT_FOUND
+2025-11-18 05:26:18 [CLIENT][pid=934386] INFO NM_ACK CREATE_OK file=laude.txt
+2025-11-18 05:26:36 [CLIENT][pid=934386] INFO WRITE commit OK
+2025-11-18 05:27:11 [CLIENT][pid=934386] INFO NM_ACK CREATE_OK file=new.txt
+2025-11-18 05:27:34 [CLIENT][pid=934386] INFO WRITE commit OK
+2025-11-18 05:33:33 [CLIENT][pid=934386] INFO NM_ACK DELETE_OK file=new.txt
+2025-11-18 05:33:38 [CLIENT][pid=934386] INFO NM_ACK DELETE_OK file=laude.txt
+2025-11-18 06:54:53 [CLIENT][pid=935204] INFO NM_ACK CREATE_OK file=nigga.txt
+2025-11-18 06:56:49 [CLIENT][pid=935204] INFO WRITE commit OK
+2025-11-18 07:42:28 [CLIENT][pid=935751] ERROR NM_ERROR CREATE_ERR file=bustyMommy.txt reason=status=fail;reason=no_storage_servers
+2025-11-18 07:45:13 [CLIENT][pid=935758] INFO NM_ACK CREATE_OK file=mlgod.txt
+2025-11-18 07:45:29 [CLIENT][pid=935758] INFO NM_ACK CREATE_OK file=chechaIsTheGoat.txt
+2025-11-18 07:54:22 [CLIENT][pid=935763] ERROR NM_ERROR CREATE_ERR file=tester.txt reason=status=fail;reason=no_storage_servers
+2025-11-18 07:54:51 [CLIENT][pid=935763] INFO NM_ACK CREATE_OK file=tester.txt
+2025-11-18 07:55:13 [CLIENT][pid=935763] ERROR NM_ERROR WRITE_ERR file=tester.txt reason=cmd=WRITE;ss_ip=172.17.159.111;ss_port=7006
+2025-11-18 07:55:28 [CLIENT][pid=935763] ERROR NM_ERROR WRITE_ERR file=tester.txt reason=cmd=WRITE;ss_ip=172.17.159.111;ss_port=7006
+2025-11-18 07:55:39 [CLIENT][pid=935763] INFO NM_ACK CREATE_OK file=hello.txt
+2025-11-18 07:55:44 [CLIENT][pid=935763] ERROR NM_ERROR WRITE_ERR file=hello.txt reason=cmd=WRITE;ss_ip=172.17.159.111;ss_port=7006
+2025-11-18 07:56:21 [CLIENT][pid=935762] INFO NM_ACK CREATE_OK file=random.txt
+2025-11-18 07:56:43 [CLIENT][pid=935762] ERROR NM_ERROR WRITE_ERR file=random.txt reason=cmd=WRITE;ss_ip=172.17.159.111;ss_port=7006
+2025-11-18 07:58:52 [CLIENT][pid=935846] ERROR NM_ERROR CREATE_ERR file=jonnalgadda.txt reason=status=fail;reason=no_storage_servers
+2025-11-18 07:59:27 [CLIENT][pid=935846] INFO NM_ACK CREATE_OK file=bbc.txt
+2025-11-18 07:59:36 [CLIENT][pid=935846] ERROR WRITE NM missing ss_ip/client_port
+2025-11-18 08:03:10 [CLIENT][pid=935878] INFO NM_ACK CREATE_OK file=randisaali.txt
+2025-11-18 08:03:35 [CLIENT][pid=935878] INFO WRITE commit OK
+2025-11-18 08:04:40 [CLIENT][pid=935878] ERROR NM_ERROR ADDACCESS_ERR file=randisaali.txt target=kataria perm=R reason=status=fail;reason=unsupported_cmd;cmd=ADDACCESS
+2025-11-18 08:05:23 [CLIENT][pid=935878] ERROR NM_ERROR REMACCESS_ERR file=randisaali.txt target=rajalakshmi reason=status=fail;reason=unsupported_cmd;cmd=REMACCESS
+2025-11-18 08:14:40 [CLIENT][pid=935961] INFO NM_ACK CREATE_OK file=sushilCock.txt
+2025-11-18 08:15:10 [CLIENT][pid=935961] ERROR WRITE send ETIRW failed
+2025-11-18 08:15:35 [CLIENT][pid=935961] INFO WRITE commit OK
+2025-11-18 08:16:02 [CLIENT][pid=935961] INFO NM_ACK ADDACCESS_OK file=sushilCock.txt target=milesMorales perm=R
+2025-11-18 08:17:25 [CLIENT][pid=935961] INFO NM_ACK ADDACCESS_OK file=sushilCock.txt target=milesMorales perm=W
+2025-11-18 08:23:23 [CLIENT][pid=936046] ERROR NM_ERROR CREATE_ERR file=sahid/txt reason=status=fail;reason=create_failed;attempts=1
+2025-11-18 08:23:41 [CLIENT][pid=936046] INFO NM_ACK CREATE_OK file=sahid.txt
+2025-11-18 08:24:51 [CLIENT][pid=936046] INFO NM_ACK ADDACCESS_OK file=sahid.txt target=Diamond2 perm=R
+2025-11-18 09:25:55 [CLIENT][pid=936158] INFO NM_ACK CREATE_OK file=arun.txt
+2025-11-18 09:26:23 [CLIENT][pid=936158] INFO WRITE commit OK
+2025-11-18 09:26:51 [CLIENT][pid=936158] INFO NM_ACK ADDACCESS_OK file=arun.txt target=ramNigga perm=R
+2025-11-18 09:27:13 [CLIENT][pid=936159] ERROR NM_ERROR WRITE_ERR file=arun.txt reason=status=fail;reason=permission_denied;op=WRITE;filename=arun.txt;user=ramNigga
+2025-11-18 09:27:29 [CLIENT][pid=936158] INFO NM_ACK CREATE_OK file=newfile.txt
+2025-11-18 09:27:46 [CLIENT][pid=936158] INFO WRITE commit OK
+2025-11-18 09:29:55 [CLIENT][pid=936167] ERROR NM_ERROR CREATE_ERR file=rand.txt reason=status=fail;reason=no_storage_servers
+2025-11-18 09:30:16 [CLIENT][pid=936167] INFO NM_ACK CREATE_OK file=rand.txt
+2025-11-18 09:30:40 [CLIENT][pid=936167] INFO WRITE commit OK
+2025-11-18 09:31:26 [CLIENT][pid=936167] INFO NM_ACK ADDACCESS_OK file=rand.txt target=balaCannotDoThinkWork perm=R
+2025-11-18 09:35:50 [CLIENT][pid=936180] ERROR NM_ERROR CREATE_ERR file=random.txt reason=status=fail;reason=file_exists;filename=random.txt
+2025-11-18 09:35:58 [CLIENT][pid=936180] INFO NM_ACK CREATE_OK file=babu.txt
+2025-11-18 09:36:10 [CLIENT][pid=936180] INFO WRITE commit OK
+2025-11-18 09:36:46 [CLIENT][pid=936180] INFO NM_ACK ADDACCESS_OK file=babu.txt target=bb perm=R
+2025-11-18 09:37:05 [CLIENT][pid=936181] ERROR NM_ERROR WRITE_ERR file=babu.txt reason=status=fail;reason=permission_denied;op=WRITE;filename=babu.txt;user=bb
+2025-11-18 09:37:39 [CLIENT][pid=936181] ERROR NM_ERROR REMACCESS_ERR file=babu.txt target=jj reason=status=fail;reason=not_creator
+2025-11-18 09:37:48 [CLIENT][pid=936180] INFO NM_ACK ADDACCESS_OK file=babu.txt target=bb perm=W
+2025-11-18 09:38:13 [CLIENT][pid=936181] ERROR WRITE send ETIRW failed
+2025-11-18 09:38:29 [CLIENT][pid=936181] INFO WRITE commit OK
+2025-11-18 09:38:37 [CLIENT][pid=936181] ERROR WRITE ERROR: INVALID_SENTENCE
+2025-11-18 09:38:52 [CLIENT][pid=936181] INFO WRITE commit OK
+2025-11-18 10:19:12 [CLIENT][pid=936260] ERROR NM_IO VIEW stream closed
+2025-11-18 10:19:34 [CLIENT][pid=936260] ERROR NM_IO CREATE transport/parse error
+2025-11-18 10:20:53 [CLIENT][pid=936460] INFO NM_ACK CREATE_OK file=test1.txt
+2025-11-18 10:21:13 [CLIENT][pid=936459] INFO NM_ACK CREATE_OK file=test2.txt
+2025-11-18 10:22:31 [CLIENT][pid=936460] INFO NM_ACK ADDACCESS_OK file=test1.txt target=user1 perm=R
+2025-11-18 10:23:20 [CLIENT][pid=936460] INFO NM_ACK ADDACCESS_OK file=test1.txt target=user3 perm=R
+2025-11-18 10:25:33 [CLIENT][pid=936460] INFO NM_ACK REMACCESS_OK file=test1.txt target=user3

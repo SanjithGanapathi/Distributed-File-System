@@ -142,6 +142,10 @@ int parse_client_command(const char *line, ClientCommand *out) {
         safe_copy(out->filename, sizeof(out->filename), fn);
         return 0;
     }
+    else if (ci_equal(tok, "CLEAR") || ci_equal(tok, "CLS")) {
+        out->type = CMD_CLEAR;
+        return 0;
+    }
     else if (ci_equal(tok, "QUIT") || ci_equal(tok, "EXIT")) {
         out->type = CMD_QUIT;
         return 0;

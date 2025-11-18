@@ -32,7 +32,9 @@ int nm_send_kv_request(sock_t sock, const char *cmd, const char *kv, ProtocolMes
 
     if (out_resp) *out_resp = resp;
 
-    if (resp.type == MSG_ACK) return 0;
+    // Treat ACK and RESPONSE as success. Some NM flows (e.g., non-streaming replies)
+    // may choose RESPONSE; errors are sent as MSG_ERROR.
+    if (resp.type == MSG_ACK || resp.type == MSG_RESPONSE) return 0;
     if (resp.type == MSG_ERROR) return 1;
     return 2; // unexpected message type
 }

@@ -17,6 +17,7 @@ typedef enum {
     CMD_ADDACCESS,
     CMD_REMACCESS,
     CMD_EXEC,
+    CMD_CLEAR,
     CMD_QUIT,
     CMD_UNKNOWN
 } ClientCommandType;

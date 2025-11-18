@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200112L
 #include "ss_control.h"
 #include "ss_net.h"
+#include "ss_text.h"
 #include "protocol_common.h"
 #include "log_common.h"
 
@@ -13,6 +14,11 @@
 #include <errno.h>
 #include <limits.h>
 #include <ctype.h>
+#include <dirent.h>
+#include <time.h>
+#include <pwd.h>
+#include <grp.h>
+#include <stdarg.h>
 
 static int build_path(char *out, size_t cap, const char *root, const char *name) {
     if (!out || cap == 0 || !root || !name) return -1;
@@ -25,6 +31,20 @@ static int build_path(char *out, size_t cap, const char *root, const char *name)
     return (n < 0 || (size_t)n >= cap) ? -1 : 0;
 }
 
+static void respond_type(ss_sock_t s, MessageType type, const char *payload) {
+    ProtocolMessage resp; memset(&resp, 0, sizeof(resp));
+    resp.sender = ROLE_STORAGE_SERVER;
+    resp.target = ROLE_NAME_SERVER;
+    resp.type = type;
+    if (payload && payload[0]) {
+        strncpy(resp.payload, payload, sizeof(resp.payload)-1);
+    } else {
+        resp.payload[0] = '\0';
+    }
+    resp.payload_length = (int)strlen(resp.payload);
+    char line[MAX_MSG_SIZE]; serialize_message(&resp, line);
+    (void)ss_send_line(s, line);
+}
 static const char* kv_get(const char *payload, const char *key, char *buf, size_t cap) {
     if (!payload || !key || !buf || cap == 0) return NULL;
     // make a copy to tokenize (thread-safe)
@@ -99,7 +119,11 @@ static void respond(ss_sock_t s, int ok, const char *err_code, const char *msg) 
     resp.target = ROLE_NAME_SERVER;
     if (ok == 0) {
         resp.type = MSG_ACK;
-        strncpy(resp.payload, "OK", sizeof(resp.payload)-1);
+        if (msg && msg[0]) {
+            strncpy(resp.payload, msg, sizeof(resp.payload)-1);
+        } else {
+            strncpy(resp.payload, "OK", sizeof(resp.payload)-1);
+        }
     } else {
         resp.type = MSG_ERROR;
         if (err_code && msg) {
@@ -116,6 +140,27 @@ static void respond(ss_sock_t s, int ok, const char *err_code, const char *msg) 
     log_info("DEBUG_RESPOND", "sending line");
     int send_rc = ss_send_line(s, line);
     log_info("DEBUG_RESPOND", send_rc == 0 ? "send OK" : "send FAILED");
+}
+
+static void appendf_dyn(char **out, size_t *olen, size_t *ocap, const char *fmt, ...) {
+    if (!out || !olen || !ocap || !fmt) return;
+    va_list ap;
+    va_start(ap, fmt);
+    char tmp[1024];
+    int n = vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    if (n < 0) return;
+    size_t need = (size_t)n;
+    if (*olen + need + 1 > *ocap) {
+        size_t nc = *ocap ? (*ocap * 2) : 4096;
+        while (nc < *olen + need + 1) nc *= 2;
+        char *nb = (char*)realloc(*out, nc);
+        if (!nb) return;
+        *out = nb; *ocap = nc;
+    }
+    memcpy((*out) + (*olen), tmp, need);
+    *olen += need;
+    (*out)[*olen] = '\0';
 }
 
 static int dispatch_request(const char *storage_root, ss_sock_t s, const ProtocolMessage *req) {
@@ -164,6 +209,143 @@ static int dispatch_request(const char *storage_root, ss_sock_t s, const Protoco
         if (rc == -4) { respond(s, -1, "FILE_NOT_FOUND", filename); return -1; }
         respond(s, -1, "IO_ERROR", filename);
         return -1;
+    } else if (strcmp(cmd, "VIEW") == 0 || strcmp(cmd, "INFO_BATCH") == 0) {
+        char all_s[8] = "0"; char long_s[8] = "0"; char count_s[16] = "0";
+        int view_all = 0, view_long = 0, count = 0;
+        (void)kv_get(req->payload, "all", all_s, sizeof(all_s));
+        (void)kv_get(req->payload, "long", long_s, sizeof(long_s));
+        (void)kv_get(req->payload, "count", count_s, sizeof(count_s));
+        view_all = (all_s[0] == '1');
+        view_long = (long_s[0] == '1');
+        count = atoi(count_s);
+
+        char *out = NULL; size_t olen = 0, ocap = 0;
+        appendf_dyn(&out, &olen, &ocap, "status=ok\n");
+
+        if (view_all) {
+            DIR *d = opendir(storage_root);
+            if (!d) { free(out); respond(s, -1, "IO_ERROR", "opendir"); return -1; }
+            struct dirent *de;
+            while ((de = readdir(d)) != NULL) {
+                if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0) continue;
+                char path[PATH_MAX];
+                if (build_path(path, sizeof(path), storage_root, de->d_name) != 0) continue;
+                struct stat st; if (stat(path, &st) != 0) continue;
+                if (!S_ISREG(st.st_mode)) continue;
+                if (!view_long) {
+                    appendf_dyn(&out, &olen, &ocap, "%s\n", de->d_name);
+                } else {
+                    char *data = NULL; size_t len = 0;
+                    int rf = ss_text_read_file(storage_root, de->d_name, &data, &len);
+                    size_t words = 0; if (rf == 0 && data) {
+                        int inw = 0; for (size_t i = 0; i < len; ++i) {
+                            if (isspace((unsigned char)data[i])) { if (inw) inw = 0; }
+                            else { if (!inw) { words++; inw = 1; } }
+                        }
+                    }
+                    if (data) free(data);
+                    char timebuf[64]; struct tm *mt = localtime(&st.st_mtime);
+                    if (mt) strftime(timebuf, sizeof(timebuf), "%Y-%m-%d %H:%M:%S", mt); else strncpy(timebuf, "-", sizeof(timebuf));
+                    struct passwd *pw = getpwuid(st.st_uid);
+                    char owner[64]; snprintf(owner, sizeof(owner), "%s", pw ? pw->pw_name : "unknown");
+                    appendf_dyn(&out, &olen, &ocap, "%s size=%lld chars=%lld words=%zu mtime=%s owner=%s perm=%04o\n",
+                                de->d_name, (long long)st.st_size, (long long)st.st_size, words, timebuf, owner, st.st_mode & 0777);
+                }
+            }
+            closedir(d);
+        } else if (count > 0) {
+            for (int i = 0; i < count; ++i) {
+                char key[32]; snprintf(key, sizeof(key), "file%d", i);
+                char name[256] = ""; if (!kv_get(req->payload, key, name, sizeof(name))) continue;
+                char path[PATH_MAX]; if (build_path(path, sizeof(path), storage_root, name) != 0) continue;
+                struct stat st; if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+                if (!view_long) {
+                    appendf_dyn(&out, &olen, &ocap, "%s\n", name);
+                } else {
+                    char *data = NULL; size_t len = 0; size_t words = 0;
+                    int rf = ss_text_read_file(storage_root, name, &data, &len);
+                    if (rf == 0 && data) {
+                        int inw = 0; for (size_t i = 0; i < len; ++i) {
+                            if (isspace((unsigned char)data[i])) { if (inw) inw = 0; }
+                            else { if (!inw) { words++; inw = 1; } }
+                        }
+                    }
+                    if (data) free(data);
+                    char timebuf[64]; struct tm *mt = localtime(&st.st_mtime);
+                    if (mt) strftime(timebuf, sizeof(timebuf), "%Y-%m-%d %H:%M:%S", mt); else strncpy(timebuf, "-", sizeof(timebuf));
+                    struct passwd *pw = getpwuid(st.st_uid);
+                    char owner[64]; snprintf(owner, sizeof(owner), "%s", pw ? pw->pw_name : "unknown");
+                    appendf_dyn(&out, &olen, &ocap, "%s size=%lld chars=%lld words=%zu mtime=%s owner=%s perm=%04o\n",
+                                name, (long long)st.st_size, (long long)st.st_size, words, timebuf, owner, st.st_mode & 0777);
+                }
+            }
+        } else {
+            free(out);
+            respond(s, -1, "BAD_REQUEST", "missing list and all=0");
+            return -1;
+        }
+
+        if (!out) {
+            respond(s, 0, NULL, "status=ok\n");
+            return 0;
+        }
+        if (olen >= MAX_PAYLOAD_SIZE) olen = MAX_PAYLOAD_SIZE - 1;
+        out[olen] = '\0';
+        respond(s, 0, NULL, out);
+        free(out);
+        return 0;
+    } else if (strcmp(cmd, "VIEW_INFO") == 0) {
+        // NM -> SS stats query: cmd=VIEW_INFO;count=M;files=f1,f2,... (M<=5)
+        char count_s[16] = "0"; (void)kv_get(req->payload, "count", count_s, sizeof(count_s));
+        int count = atoi(count_s);
+        char files_csv[2048] = ""; (void)kv_get(req->payload, "files", files_csv, sizeof(files_csv));
+
+        // Prepare response buffer
+        char *out = NULL; size_t olen = 0, ocap = 0;
+        appendf_dyn(&out, &olen, &ocap, "cmd=VIEW_INFO");
+
+        // Collect items
+        char items_buf[1] = {0}; // placeholder
+        appendf_dyn(&out, &olen, &ocap, ";count=%d;items=", count);
+
+        int emitted = 0;
+        if (files_csv[0]) {
+            char csv_copy[2048]; strncpy(csv_copy, files_csv, sizeof(csv_copy)-1); csv_copy[sizeof(csv_copy)-1] = '\0';
+            char *save = NULL; char *name = strtok_r(csv_copy, ",", &save);
+            while (name) {
+                // Trim spaces
+                while (*name == ' ' || *name == '\t') name++;
+                char path[PATH_MAX];
+                if (build_path(path, sizeof(path), storage_root, name) == 0) {
+                    struct stat st; int have = (stat(path, &st) == 0 && S_ISREG(st.st_mode));
+                    long long chars = 0; long long words = 0; long long at = 0;
+                    if (have) {
+                        chars = (long long)st.st_size;
+                        at = (long long)st.st_atime;
+                        char *data = NULL; size_t len = 0;
+                        if (ss_text_read_file(storage_root, name, &data, &len) == 0 && data) {
+                            int inw = 0; for (size_t i = 0; i < len; ++i) {
+                                if (isspace((unsigned char)data[i])) { if (inw) inw = 0; }
+                                else { if (!inw) { words++; inw = 1; } }
+                            }
+                        }
+                        if (data) free(data);
+                    }
+                    // Append separator if needed
+                    if (emitted > 0) appendf_dyn(&out, &olen, &ocap, "|");
+                    appendf_dyn(&out, &olen, &ocap, "filename=%s,words=%lld,chars=%lld,last_access=%lld",
+                                name, words, chars, at);
+                    emitted++;
+                }
+                name = strtok_r(NULL, ",", &save);
+            }
+        }
+
+        if (olen >= MAX_PAYLOAD_SIZE) olen = MAX_PAYLOAD_SIZE - 1; // safety
+        if (out) out[olen] = '\0';
+        respond_type(s, MSG_RESPONSE, out ? out : "cmd=VIEW_INFO;count=0;items=");
+        free(out);
+        return 0;
     } else {
         respond(s, -1, "UNKNOWN_CMD", cmd);
         return -1;

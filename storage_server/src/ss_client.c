@@ -13,6 +13,11 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <ctype.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
+#include <time.h>
+#include <pwd.h>
+#include <grp.h>
 
 typedef struct { ss_sock_t s; char storage_root[512]; } session_arg_t;
 
@@ -94,6 +99,121 @@ static int handle_undo(ss_sock_t s, const char *root, const char *filename) {
     return 0;
 }
 
+static void format_permissions(mode_t mode, char *buf, size_t cap) {
+    if (!buf || cap < 11) return;
+    buf[0] = S_ISDIR(mode) ? 'd' : (S_ISLNK(mode) ? 'l' : '-');
+    buf[1] = (mode & S_IRUSR) ? 'r' : '-';
+    buf[2] = (mode & S_IWUSR) ? 'w' : '-';
+    buf[3] = (mode & S_IXUSR) ? 'x' : '-';
+    buf[4] = (mode & S_IRGRP) ? 'r' : '-';
+    buf[5] = (mode & S_IWGRP) ? 'w' : '-';
+    buf[6] = (mode & S_IXGRP) ? 'x' : '-';
+    buf[7] = (mode & S_IROTH) ? 'r' : '-';
+    buf[8] = (mode & S_IWOTH) ? 'w' : '-';
+    buf[9] = (mode & S_IXOTH) ? 'x' : '-';
+    buf[10] = '\0';
+}
+
+static void format_size(off_t size, char *buf, size_t cap) {
+    if (!buf || cap == 0) return;
+    if (size < 1024) {
+        snprintf(buf, cap, "%lld bytes", (long long)size);
+    } else if (size < 1024 * 1024) {
+        snprintf(buf, cap, "%.2f KB (%lld bytes)", size / 1024.0, (long long)size);
+    } else if (size < 1024 * 1024 * 1024) {
+        snprintf(buf, cap, "%.2f MB (%lld bytes)", size / (1024.0 * 1024.0), (long long)size);
+    } else {
+        snprintf(buf, cap, "%.2f GB (%lld bytes)", size / (1024.0 * 1024.0 * 1024.0), (long long)size);
+    }
+}
+
+static int handle_info(ss_sock_t s, const char *root, const char *filename) {
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s", root, filename);
+    
+    struct stat st;
+    if (stat(path, &st) != 0) {
+        ss_send_line(s, "ERROR: FILE_NOT_FOUND");
+        return -1;
+    }
+    
+    char line[2048];
+    char perms[12];
+    char size_str[128];
+    char time_buf[64];
+    
+    // Format permissions
+    format_permissions(st.st_mode, perms, sizeof(perms));
+    
+    // Format size
+    format_size(st.st_size, size_str, sizeof(size_str));
+    
+    // Send header
+    snprintf(line, sizeof(line), "=== File Information: %s ===", filename);
+    ss_send_line(s, line);
+    
+    // Send file type
+    const char *ftype = S_ISREG(st.st_mode) ? "Regular File" : 
+                        S_ISDIR(st.st_mode) ? "Directory" : 
+                        S_ISLNK(st.st_mode) ? "Symbolic Link" : "Other";
+    snprintf(line, sizeof(line), "Type:        %s", ftype);
+    ss_send_line(s, line);
+    
+    // Send size
+    snprintf(line, sizeof(line), "Size:        %s", size_str);
+    ss_send_line(s, line);
+    
+    // Send permissions
+    snprintf(line, sizeof(line), "Permissions: %s (octal: %04o)", perms, st.st_mode & 0777);
+    ss_send_line(s, line);
+    
+    // Send inode
+    snprintf(line, sizeof(line), "Inode:       %lld", (long long)st.st_ino);
+    ss_send_line(s, line);
+    
+    // Send links
+    snprintf(line, sizeof(line), "Links:       %lld", (long long)st.st_nlink);
+    ss_send_line(s, line);
+    
+    // Send owner/group
+    struct passwd *pw = getpwuid(st.st_uid);
+    struct group *gr = getgrgid(st.st_gid);
+    snprintf(line, sizeof(line), "Owner:       %s (UID: %d)", pw ? pw->pw_name : "unknown", (int)st.st_uid);
+    ss_send_line(s, line);
+    snprintf(line, sizeof(line), "Group:       %s (GID: %d)", gr ? gr->gr_name : "unknown", (int)st.st_gid);
+    ss_send_line(s, line);
+    
+    // Send access time
+    strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_atime));
+    snprintf(line, sizeof(line), "Last Access: %s", time_buf);
+    ss_send_line(s, line);
+    
+    // Send modification time
+    strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_mtime));
+    snprintf(line, sizeof(line), "Last Modify: %s", time_buf);
+    ss_send_line(s, line);
+    
+    // Send status change time
+    strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_ctime));
+    snprintf(line, sizeof(line), "Last Change: %s", time_buf);
+    ss_send_line(s, line);
+    
+    // Send block info
+    snprintf(line, sizeof(line), "Blocks:      %lld x 512 bytes", (long long)st.st_blocks);
+    ss_send_line(s, line);
+    
+    // Send device info
+    #ifdef major
+    snprintf(line, sizeof(line), "Device:      %lld,%lld", (long long)major(st.st_dev), (long long)minor(st.st_dev));
+    #else
+    snprintf(line, sizeof(line), "Device:      %llu", (unsigned long long)st.st_dev);
+    #endif
+    ss_send_line(s, line);
+    
+    ss_send_line(s, "DONE");
+    return 0;
+}
+
 static void* client_session(void *argp) {
     session_arg_t *arg = (session_arg_t*)argp;
     ss_sock_t s = arg->s;
@@ -124,6 +244,12 @@ static void* client_session(void *argp) {
     if (strncmp(line, "UNDO ", 5) == 0) {
         const char *fn = line + 5;
         handle_undo(s, storage_root, fn);
+        ss_net_close(s);
+        return NULL;
+    }
+    if (strncmp(line, "INFO ", 5) == 0) {
+        const char *fn = line + 5;
+        handle_info(s, storage_root, fn);
         ss_net_close(s);
         return NULL;
     }
