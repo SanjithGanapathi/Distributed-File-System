@@ -1,4 +1,4 @@
-# Simple POSIX client build
+#Simple POSIX client build
 CC := gcc
 CFLAGS := -Wall -Wextra -std=c11 -O2 -D_POSIX_C_SOURCE=200112L -I../common/include -Iinclude
 LDFLAGS := 
