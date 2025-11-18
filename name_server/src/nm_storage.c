@@ -2,6 +2,7 @@
 #include "../include/nm_utils.h"
 #include "../include/hashtable.h"
 #include "../include/nm_helpers.h"
+#include "../include/nm_log.h"
 
 static pthread_mutex_t storage_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct storage_server_entry storage_servers[MAX_STORAGE_SERVERS];
@@ -150,6 +151,12 @@ static int handle_storage_registration_payload(const ProtocolMessage *pm,
         info_out->active = true;
     }
 
+    nm_log_event(LOG_SS_REGISTER, "ip=%s nm_port=%d client_port=%d files_listed=%zu",
+                 ss_ip[0] ? ss_ip : (peer_ip ? peer_ip : ""),
+                 ss_nm_port,
+                 ss_client_port > 0 ? ss_client_port : peer_port,
+                 listed_files);
+
     /* Reconcile reported files with the global file metadata table. */
     const char *resolved_server_ip = ss_ip[0] ? ss_ip : (peer_ip ? peer_ip : "");
     int resolved_client_port = ss_client_port > 0 ? ss_client_port : peer_port;
@@ -240,6 +247,7 @@ int storage_forward_request(const struct storage_server_entry *target,
 
     int sock = socket(AF_INET, SOCK_STREAM, 0);
     if (sock < 0) {
+        nm_log_errno("socket", "storage forward to %s:%d", target->ip, target->nm_port);
         perror("socket (storage forward)");
         return -1;
     }
@@ -250,11 +258,13 @@ int storage_forward_request(const struct storage_server_entry *target,
     addr.sin_port = htons((uint16_t)target->nm_port);
     if (inet_pton(AF_INET, target->ip, &addr.sin_addr) != 1) {
         fprintf(stderr, "Invalid storage server IP '%s'\n", target->ip);
+        nm_log_event(LOG_ERROR, "invalid storage ip '%s'", target->ip);
         close(sock);
         return -1;
     }
 
     if (connect(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        nm_log_errno("connect", "to %s:%d", target->ip, target->nm_port);
         perror("connect storage");
         close(sock);
         return -2;
@@ -262,9 +272,12 @@ int storage_forward_request(const struct storage_server_entry *target,
 
     char outbuf[MAX_MSG_SIZE];
     serialize_message(request, outbuf);
+    /* Log outbound SS request */
+    nm_log_packet(LOG_SS_REQUEST, "out", request);
     size_t to_send = strlen(outbuf);
     ssize_t sent = send(sock, outbuf, to_send, 0);
     if (sent < 0 || (size_t)sent != to_send) {
+        nm_log_errno("send", "storage request to %s:%d", target->ip, target->nm_port);
         perror("send storage request");
         close(sock);
         return -1;
@@ -290,6 +303,7 @@ int storage_forward_request(const struct storage_server_entry *target,
                 int drc = deserialize_message(inbuf, &resp);
                 if (drc == 0) {
                     *response_out = resp;
+                    nm_log_packet(LOG_SS_RESPONSE, "in", &resp);
                     if (resp.type == MSG_ACK) {
                         printf("ACK from storage %s:%d -> payload='%s'\n",
                                target->ip, target->nm_port,
@@ -299,14 +313,18 @@ int storage_forward_request(const struct storage_server_entry *target,
                     } else if (resp.type == MSG_ERROR) {
                         fprintf(stderr, "Storage %s:%d returned error '%s'\n",
                                 target->ip, target->nm_port, resp.payload);
+                        nm_log_event(LOG_ERROR, "storage error from %s:%d '%s'",
+                                     target->ip, target->nm_port, resp.payload ? resp.payload : "");
                         rc = 1;
                     } else {
                         fprintf(stderr, "Unexpected response type %d from storage %s:%d -> '%s'\n",
                                 resp.type, target->ip, target->nm_port, inbuf);
+                        nm_log_event(LOG_ERROR, "unexpected response type=%d from %s:%d", resp.type, target->ip, target->nm_port);
                     }
                 } else {
                     fprintf(stderr, "Failed to parse response from storage %s:%d -> '%s'\n",
                             target->ip, target->nm_port, inbuf);
+                    nm_log_event(LOG_ERROR, "failed to parse storage response from %s:%d", target->ip, target->nm_port);
                 }
                 break;
             }
@@ -314,6 +332,7 @@ int storage_forward_request(const struct storage_server_entry *target,
             break;
         } else {
             if (errno == EINTR) continue;
+            nm_log_errno("recv", "from %s:%d", target->ip, target->nm_port);
             perror("recv storage ack");
             break;
         }
@@ -338,6 +357,7 @@ void nm_handle_storage_message(struct connection_ctx *ctx,
         fprintf(stderr, "Malformed storage message from %s:%d\n", peer_ip, peer_port);
         return;
     }
+    nm_log_packet(LOG_SS_REQUEST, "in", &pm);
 
     if (pm.type == MSG_REGISTER && pm.sender == ROLE_STORAGE_SERVER && pm.target == ROLE_NAME_SERVER) {
         if (ctx->registered) {

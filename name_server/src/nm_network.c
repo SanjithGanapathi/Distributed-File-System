@@ -16,6 +16,8 @@
 #include "../include/nm_utils.h"
 #include "../include/nm_client.h"
 #include "../include/nm_storage.h"
+#include "../include/nm_log.h"
+#include "../include/nm_users.h"
 #include "../../common/include/protocol_common.h"
 
 static int client_listen_fd = -1;
@@ -41,12 +43,14 @@ static void safe_close_listen(void) {
 static int setup_listener(const char *bind_ip, uint16_t port, const char *tag) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
+        nm_log_errno("socket", "%s listener", tag ? tag : "");
         perror("socket");
         return -1;
     }
 
     int opt = 1;
     if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
+        nm_log_errno("setsockopt", "%s listener", tag ? tag : "");
         perror("setsockopt");
         close(fd);
         return -1;
@@ -62,6 +66,7 @@ static int setup_listener(const char *bind_ip, uint16_t port, const char *tag) {
     } else {
         if (inet_pton(AF_INET, bind_ip, &addr.sin_addr) != 1) {
             fprintf(stderr, "[%s] Invalid bind IP '%s'\n", tag, bind_ip ? bind_ip : "(null)");
+            nm_log_event(LOG_ERROR, "invalid bind ip tag=%s ip=%s", tag ? tag : "", bind_ip ? bind_ip : "");
             close(fd);
             return -1;
         }
@@ -70,6 +75,7 @@ static int setup_listener(const char *bind_ip, uint16_t port, const char *tag) {
     if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         fprintf(stderr, "[%s] bind failed: ", tag);
         perror("");
+        nm_log_errno("bind", "%s listener", tag ? tag : "");
         close(fd);
         return -1;
     }
@@ -77,6 +83,7 @@ static int setup_listener(const char *bind_ip, uint16_t port, const char *tag) {
     if (listen(fd, 16) < 0) {
         fprintf(stderr, "[%s] listen failed: ", tag);
         perror("");
+        nm_log_errno("listen", "%s listener", tag ? tag : "");
         close(fd);
         return -1;
     }
@@ -177,6 +184,7 @@ static void *connection_thread(void *arg) {
                 continue;
             }
             perror("recv");
+            nm_log_errno("recv", "connection fd=%d", fd);
             break;
         }
     }
@@ -189,12 +197,15 @@ static void *connection_thread(void *arg) {
 /* Public API */
 
 int nm_network_init(const char *bind_ip, uint16_t client_port, uint16_t storage_port) {
+    nm_log_init(NULL);
+    users_init();
     pthread_mutex_lock(&g_file_table_lock);
     if (!g_file_table) {
         g_file_table = ht_create(0);
         if (!g_file_table) {
             pthread_mutex_unlock(&g_file_table_lock);
             fprintf(stderr, "Failed to initialize file metadata table\n");
+            nm_log_shutdown();
             return -1;
         }
     }
@@ -262,6 +273,7 @@ int nm_network_run(void) {
                     if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
                         if (!nm_running) break;
                         perror("accept client");
+                        nm_log_errno("accept", "client listener");
                     }
                 } else {
                     pthread_t tid;
@@ -291,6 +303,7 @@ int nm_network_run(void) {
                     if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
                         if (!nm_running) break;
                         perror("accept storage");
+                        nm_log_errno("accept", "storage listener");
                     }
                 } else {
                     pthread_t tid;
@@ -320,4 +333,6 @@ void nm_network_shutdown(void) {
         g_file_table = NULL;
     }
     pthread_mutex_unlock(&g_file_table_lock);
+    users_shutdown();
+    nm_log_shutdown();
 }

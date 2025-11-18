@@ -1,0 +1,22 @@
+On the name server side we still have the following pending - 
+
+EXEC command - query the file contents from the appropriate storage server and run it. 
+
+Storage server connection and registration - storage server can send files along with permission and other details 
+the name server should handle this properly with the hashtable. 
+
+
+Caching is still pending. 
+
+
+
+
+Bonus - 
+
+we will see what we can do 
+
+Check points done , 
+probably try adding backup - RAID 1.
+
+
+

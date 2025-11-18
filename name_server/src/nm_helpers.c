@@ -1,4 +1,5 @@
 #include "../include/nm_helpers.h"
+#include "../include/nm_log.h"
 
 void ctx_set_storage_info(struct connection_ctx *ctx,
                           const char *ip,
@@ -21,6 +22,12 @@ int send_message(int fd, const ProtocolMessage *msg) {
 
     char outbuf[MAX_MSG_SIZE];
     serialize_message(msg, outbuf);
+    /* Log every outbound packet */
+    nm_log_event_t et = LOG_CLIENT_RESPONSE;
+    if (msg->target == ROLE_STORAGE_SERVER) et = LOG_SS_REQUEST;
+    else if (msg->target == ROLE_CLIENT) et = LOG_CLIENT_RESPONSE;
+    else et = LOG_CLIENT_REQUEST;
+    nm_log_packet(et, "out", msg);
     size_t to_send = strlen(outbuf);
     
     size_t total_sent = 0;
@@ -28,11 +35,13 @@ int send_message(int fd, const ProtocolMessage *msg) {
         ssize_t sent = send(fd, outbuf + total_sent, to_send - total_sent, 0);
         if (sent < 0) {
             if (errno == EINTR) continue;
+            nm_log_errno("send", "failed to send %s packet", message_type_str(msg->type));
             perror("send");
             return -1;
         }
         if (sent == 0) {
             fprintf(stderr, "send_message: connection closed by peer\n");
+            nm_log_event(LOG_ERROR, "connection closed by peer while sending");
             return -1;
         }
         total_sent += (size_t)sent;
