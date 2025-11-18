@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <time.h>
 
 static const char* kv_get_val(const char *payload, const char *key, char *buf, size_t cap) {
     if (!payload || !key || !buf || cap == 0) return NULL;
@@ -121,22 +122,24 @@ static int start_undo_session(const char *ss_ip, uint16_t ss_port, const char *f
     if (strcmp(ack, "OK") == 0) { printf("OK\n"); net_close(ss); return 0; }
     printf("ERROR: %s\n", ack); net_close(ss); return 1;
 }
-
 static int start_info_session(const char *ss_ip, uint16_t ss_port, const char *filename) {
     sock_t ss;
     if (tcp_connect(ss_ip, ss_port, &ss) != 0) return -1;
-    char line[1024];
+    char line[2048];
     snprintf(line, sizeof(line), "INFO %s", filename);
     if (send_line(ss, line) != 0) { net_close(ss); return -1; }
     char resp[2048]; int r = recv_line(ss, resp, sizeof(resp));
     if (r <= 0) { net_close(ss); return -1; }
     if (strncmp(resp, "ERROR:", 6) == 0) { printf("%s\n", resp); net_close(ss); return 1; }
-    printf("%s\n", resp);
+
+    printf("--> File: %s\n", filename ? filename : "");
     for (;;) {
+        if (strncmp(resp, "=== File Information:", 22) != 0) {
+            printf("--> %s\n", resp);
+        }
         r = recv_line(ss, resp, sizeof(resp));
         if (r <= 0) break;
         if (strcmp(resp, "DONE") == 0) break;
-        printf("%s\n", resp);
     }
     net_close(ss);
     return 0;
@@ -263,7 +266,6 @@ static int handle_remaccess(const ClientCommand *cmd, sock_t sock) {
     if (rc > 0) { printf("ERROR: %s\n", resp.payload); return 1; }
     return -1;
 }
-
 static int handle_view(const ClientCommand *cmd, sock_t sock) {
     int all = (cmd->flags & VIEW_FLAG_ALL) ? 1 : 0;
     int vlong = (cmd->flags & VIEW_FLAG_LONG) ? 1 : 0;
@@ -280,7 +282,12 @@ static int handle_view(const ClientCommand *cmd, sock_t sock) {
         if (r <= 0) return -1;
         ProtocolMessage msg; memset(&msg, 0, sizeof(msg));
         if (deserialize_message(in_line, &msg) != 0) return -1;
-        if (msg.type == MSG_ACK) { if (strstr(msg.payload, "cmd=VIEW_STOP")) return 0; else continue; }
+        if (msg.type == MSG_ACK) {
+            if (strstr(msg.payload, "cmd=VIEW_STOP")) {
+                return 0;
+            }
+            continue;
+        }
         if (msg.type == MSG_ERROR) { printf("ERROR: %s\n", msg.payload); return 1; }
         if (msg.type != MSG_DATA && msg.type != MSG_RESPONSE) continue;
         char mode[16] = ""; char files_buf[MAX_PAYLOAD_SIZE] = ""; char items_buf[MAX_PAYLOAD_SIZE] = "";
@@ -288,7 +295,10 @@ static int handle_view(const ClientCommand *cmd, sock_t sock) {
         if (strcmp(mode, "list") == 0) {
             if (kv_get_val(msg.payload, "files", files_buf, sizeof(files_buf))) {
                 char *saveptr = NULL; char *tok = strtok_r(files_buf, ",", &saveptr);
-                while (tok) { printf("%s\n", tok); tok = strtok_r(NULL, ",", &saveptr); }
+                while (tok) {
+                    if (*tok) printf("--> %s\n", tok);
+                    tok = strtok_r(NULL, ",", &saveptr);
+                }
             }
             continue;
         }
@@ -307,7 +317,21 @@ static int handle_view(const ClientCommand *cmd, sock_t sock) {
                         else if (strcmp(k, "last_access") == 0) last_access = strtoll(v, NULL, 10);
                         else if (strcmp(k, "owner") == 0) { strncpy(owner, v, sizeof(owner)-1); owner[sizeof(owner)-1] = '\0'; }
                     }
-                    if (fname) printf("%s words=%lld chars=%lld last_access=%lld owner=%s\n", fname, words, chars, last_access, owner);
+                    if (fname) {
+                        long long wv = (words >= 0) ? words : 0;
+                        long long cv = (chars >= 0) ? chars : 0;
+                        char timebuf[32] = "-";
+                        if (last_access > 0) {
+                            time_t t = (time_t)last_access;
+                            struct tm *tmv = localtime(&t);
+                            if (tmv) {
+                                strftime(timebuf, sizeof(timebuf), "%Y-%m-%d %H:%M", tmv);
+                            }
+                        }
+                        const char *owner_disp = owner[0] ? owner : "-";
+                        printf("--> %s | words=%lld | chars=%lld | time=%s | owner=%s\n",
+                               fname, wv, cv, timebuf, owner_disp);
+                    }
                     entry = strtok_r(NULL, "|", &savei);
                 }
             }

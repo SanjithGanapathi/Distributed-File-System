@@ -10,6 +10,7 @@ SRC := src/main.c \
        src/ss_client.c \
        src/ss_locks.c \
        src/ss_text.c \
+       src/ss_meta.c \
        src/ss_history.c \
        src/ss_ip.c \
        ../common/src/protocol_util.c \

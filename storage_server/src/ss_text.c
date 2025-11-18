@@ -158,39 +158,59 @@ int ss_text_apply(SSTextDoc *doc, int sentence_no, int word_index, const char *c
         char dS[160]; snprintf(dS, sizeof(dS), "dup ok ptr=%p len=%zu", (void*)dup, Ld);
         log_info("APPLY_DUP_OK", dS);
     }
-    if (word_index < s->count) {
-        if (!s->words || !s->words[word_index]) { log_error("APPLY_ERR", "replace path with NULL slot"); free(dup); return -1; }
-        free(s->words[word_index]);
-        s->words[word_index] = dup;
-        {
-            size_t L = strnlen(dup, 1048576);
-            char d1[160]; snprintf(d1, sizeof(d1), "apply replace: sent=%d idx=%d newptr=%p len=%zu", sentence_no, word_index, (void*)dup, L);
-            log_info("APPLY_SET", d1);
-        }
-        return 0;
+    if (word_index > s->count) { free(dup); return -2; }
+    // tokenize dup by whitespace
+    size_t tcount = 0; char *p = dup;
+    while (*p) {
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (!*p) break;
+        tcount++;
+        while (*p && !isspace((unsigned char)*p)) p++;
     }
-    if (word_index == s->count) {
-        {
-            char dR0[180]; snprintf(dR0, sizeof(dR0), "realloc in: old_ptr=%p old_count=%d new_count=%d", (void*)s->words, s->count, s->count+1);
-            log_info("APPLY_REALLOC_IN", dR0);
-        }
-        char **nw = (char**)realloc(s->words, (s->count + 1) * sizeof(char*));
-        if (!nw) { free(dup); return -1; }
-        s->words = nw;
-        {
-            char dR1[180]; snprintf(dR1, sizeof(dR1), "realloc ok: new_ptr=%p", (void*)s->words);
-            log_info("APPLY_REALLOC_OK", dR1);
-        }
-        s->words[s->count++] = dup;
-        {
-            size_t L = strnlen(dup, 1048576);
-            char d2[192]; snprintf(d2, sizeof(d2), "apply append: sent=%d new_count=%d words_ptr=%p last_idx=%d ptr=%p len=%zu", sentence_no, s->count, (void*)s->words, s->count-1, (void*)dup, L);
-            log_info("APPLY_APPEND", d2);
-        }
-        return 0;
+    if (tcount == 0) { free(dup); return 0; }
+    char **parts = (char**)malloc(tcount * sizeof(char*));
+    if (!parts) { free(dup); return -1; }
+    p = dup; size_t k = 0;
+    while (*p) {
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (!*p) break;
+        char *start = p;
+        while (*p && !isspace((unsigned char)*p)) p++;
+        if (*p) { *p = '\0'; p++; }
+        parts[k++] = start;
     }
-    free(dup);
-    return -2;
+    // duplicate tokens to stable allocations
+    char **inserts = (char**)malloc(tcount * sizeof(char*));
+    if (!inserts) { free(parts); free(dup); return -1; }
+    for (size_t i = 0; i < tcount; ++i) {
+        size_t L = strnlen(parts[i], 1048576);
+        char *w = (char*)malloc(L + 1);
+        if (!w) { for (size_t j = 0; j < i; ++j) free(inserts[j]); free(inserts); free(parts); free(dup); return -1; }
+        memcpy(w, parts[i], L); w[L] = '\0';
+        inserts[i] = w;
+    }
+    {
+        char dR0[180]; snprintf(dR0, sizeof(dR0), "realloc in: old_ptr=%p old_count=%d new_count=%d", (void*)s->words, s->count, s->count + (int)tcount);
+        log_info("APPLY_REALLOC_IN", dR0);
+    }
+    char **nw = (char**)realloc(s->words, (s->count + (int)tcount) * sizeof(char*));
+    if (!nw) { for (size_t j = 0; j < tcount; ++j) free(inserts[j]); free(inserts); free(parts); free(dup); return -1; }
+    s->words = nw;
+    {
+        char dR1[180]; snprintf(dR1, sizeof(dR1), "realloc ok: new_ptr=%p", (void*)s->words);
+        log_info("APPLY_REALLOC_OK", dR1);
+    }
+    if (s->count - word_index > 0) {
+        memmove(&s->words[word_index + tcount], &s->words[word_index], (size_t)(s->count - word_index) * sizeof(char*));
+    }
+    for (size_t i = 0; i < tcount; ++i) s->words[word_index + (int)i] = inserts[i];
+    s->count += (int)tcount;
+    {
+        char d2[192]; snprintf(d2, sizeof(d2), "apply insert_many: sent=%d added=%zu new_count=%d ins_idx=%d", sentence_no, tcount, s->count, word_index);
+        log_info("APPLY_INSERT_MANY", d2);
+    }
+    free(inserts); free(parts); free(dup);
+    return 0;
 }
 
 int ss_text_apply_n(SSTextDoc *doc, int sentence_no, int word_index, const char *content, size_t len) {
@@ -208,37 +228,59 @@ int ss_text_apply_n(SSTextDoc *doc, int sentence_no, int word_index, const char 
         char dS[160]; snprintf(dS, sizeof(dS), "dup ok ptr=%p len=%zu", (void*)dup, len);
         log_info("APPLYN_DUP_OK", dS);
     }
-    if (word_index < s->count) {
-        if (!s->words || !s->words[word_index]) { log_error("APPLYN_ERR", "replace path with NULL slot"); free(dup); return -1; }
-        free(s->words[word_index]);
-        s->words[word_index] = dup;
-        {
-            char d1[160]; snprintf(d1, sizeof(d1), "apply_n replace: sent=%d idx=%d newptr=%p len=%zu", sentence_no, word_index, (void*)dup, len);
-            log_info("APPLYN_SET", d1);
-        }
-        return 0;
+    if (word_index > s->count) { free(dup); return -2; }
+    // tokenize dup by whitespace
+    size_t tcount = 0; char *p = dup;
+    while (*p) {
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (!*p) break;
+        tcount++;
+        while (*p && !isspace((unsigned char)*p)) p++;
     }
-    if (word_index == s->count) {
-        {
-            char dR0[180]; snprintf(dR0, sizeof(dR0), "realloc in: old_ptr=%p old_count=%d new_count=%d", (void*)s->words, s->count, s->count+1);
-            log_info("APPLYN_REALLOC_IN", dR0);
-        }
-        char **nw = (char**)realloc(s->words, (s->count + 1) * sizeof(char*));
-        if (!nw) { free(dup); return -1; }
-        s->words = nw;
-        {
-            char dR1[180]; snprintf(dR1, sizeof(dR1), "realloc ok: new_ptr=%p", (void*)s->words);
-            log_info("APPLYN_REALLOC_OK", dR1);
-        }
-        s->words[s->count++] = dup;
-        {
-            char d2[192]; snprintf(d2, sizeof(d2), "apply_n append: sent=%d new_count=%d words_ptr=%p last_idx=%d ptr=%p len=%zu", sentence_no, s->count, (void*)s->words, s->count-1, (void*)dup, len);
-            log_info("APPLYN_APPEND", d2);
-        }
-        return 0;
+    if (tcount == 0) { free(dup); return 0; }
+    char **parts = (char**)malloc(tcount * sizeof(char*));
+    if (!parts) { free(dup); return -1; }
+    p = dup; size_t k = 0;
+    while (*p) {
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (!*p) break;
+        char *start = p;
+        while (*p && !isspace((unsigned char)*p)) p++;
+        if (*p) { *p = '\0'; p++; }
+        parts[k++] = start;
     }
-    free(dup);
-    return -2;
+    // duplicate tokens to stable allocations
+    char **inserts = (char**)malloc(tcount * sizeof(char*));
+    if (!inserts) { free(parts); free(dup); return -1; }
+    for (size_t i = 0; i < tcount; ++i) {
+        size_t L = strnlen(parts[i], 1048576);
+        char *w = (char*)malloc(L + 1);
+        if (!w) { for (size_t j = 0; j < i; ++j) free(inserts[j]); free(inserts); free(parts); free(dup); return -1; }
+        memcpy(w, parts[i], L); w[L] = '\0';
+        inserts[i] = w;
+    }
+    {
+        char dR0[180]; snprintf(dR0, sizeof(dR0), "realloc in: old_ptr=%p old_count=%d new_count=%d", (void*)s->words, s->count, s->count + (int)tcount);
+        log_info("APPLYN_REALLOC_IN", dR0);
+    }
+    char **nw = (char**)realloc(s->words, (s->count + (int)tcount) * sizeof(char*));
+    if (!nw) { for (size_t j = 0; j < tcount; ++j) free(inserts[j]); free(inserts); free(parts); free(dup); return -1; }
+    s->words = nw;
+    {
+        char dR1[180]; snprintf(dR1, sizeof(dR1), "realloc ok: new_ptr=%p", (void*)s->words);
+        log_info("APPLYN_REALLOC_OK", dR1);
+    }
+    if (s->count - word_index > 0) {
+        memmove(&s->words[word_index + tcount], &s->words[word_index], (size_t)(s->count - word_index) * sizeof(char*));
+    }
+    for (size_t i = 0; i < tcount; ++i) s->words[word_index + (int)i] = inserts[i];
+    s->count += (int)tcount;
+    {
+        char d2[192]; snprintf(d2, sizeof(d2), "apply_n insert_many: sent=%d added=%zu new_count=%d ins_idx=%d", sentence_no, tcount, s->count, word_index);
+        log_info("APPLYN_INSERT_MANY", d2);
+    }
+    free(inserts); free(parts); free(dup);
+    return 0;
 }
 
 static size_t sentence_estimate(const SSSentence *s) {

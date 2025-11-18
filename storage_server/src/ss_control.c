@@ -2,6 +2,7 @@
 #include "ss_control.h"
 #include "ss_net.h"
 #include "ss_text.h"
+#include "ss_meta.h"
 #include "protocol_common.h"
 #include "log_common.h"
 
@@ -97,6 +98,8 @@ static int handle_create(const char *storage_root, const char *filename) {
         return -1; // generic IO error
     }
     close(fd);
+    // initialize metadata file if missing (owner unknown by default)
+    (void)ss_meta_init_if_missing(storage_root, filename, NULL);
     return 0;
 }
 
@@ -109,6 +112,7 @@ static int handle_delete(const char *storage_root, const char *filename) {
         if (errno == ENOENT) return -4; // not found
         return -1;
     }
+    (void)ss_meta_delete(storage_root, filename);
     return 0;
 }
 
@@ -247,7 +251,8 @@ static int dispatch_request(const char *storage_root, ss_sock_t s, const Protoco
                     char timebuf[64]; struct tm *mt = localtime(&st.st_mtime);
                     if (mt) strftime(timebuf, sizeof(timebuf), "%Y-%m-%d %H:%M:%S", mt); else strncpy(timebuf, "-", sizeof(timebuf));
                     struct passwd *pw = getpwuid(st.st_uid);
-                    char owner[64]; snprintf(owner, sizeof(owner), "%s", pw ? pw->pw_name : "unknown");
+                    SSMeta meta; int mrc = ss_meta_load(storage_root, de->d_name, &meta);
+                    char owner[64]; snprintf(owner, sizeof(owner), "%s", (mrc == 0 && meta.owner[0]) ? meta.owner : (pw ? pw->pw_name : "unknown"));
                     appendf_dyn(&out, &olen, &ocap, "%s size=%lld chars=%lld words=%zu mtime=%s owner=%s perm=%04o\n",
                                 de->d_name, (long long)st.st_size, (long long)st.st_size, words, timebuf, owner, st.st_mode & 0777);
                 }
@@ -274,7 +279,8 @@ static int dispatch_request(const char *storage_root, ss_sock_t s, const Protoco
                     char timebuf[64]; struct tm *mt = localtime(&st.st_mtime);
                     if (mt) strftime(timebuf, sizeof(timebuf), "%Y-%m-%d %H:%M:%S", mt); else strncpy(timebuf, "-", sizeof(timebuf));
                     struct passwd *pw = getpwuid(st.st_uid);
-                    char owner[64]; snprintf(owner, sizeof(owner), "%s", pw ? pw->pw_name : "unknown");
+                    SSMeta meta; int mrc = ss_meta_load(storage_root, name, &meta);
+                    char owner[64]; snprintf(owner, sizeof(owner), "%s", (mrc == 0 && meta.owner[0]) ? meta.owner : (pw ? pw->pw_name : "unknown"));
                     appendf_dyn(&out, &olen, &ocap, "%s size=%lld chars=%lld words=%zu mtime=%s owner=%s perm=%04o\n",
                                 name, (long long)st.st_size, (long long)st.st_size, words, timebuf, owner, st.st_mode & 0777);
                 }

@@ -2,6 +2,11 @@
 #include <sys/time.h>
 #include <stdarg.h>
 #include <errno.h>
+#include <unistd.h>
+#include <ctype.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <stdio.h>
 
 static pthread_mutex_t g_log_lock = PTHREAD_MUTEX_INITIALIZER;
 static FILE *g_log_file = NULL;
@@ -26,10 +31,36 @@ static void now_ts(char *buf, size_t len) {
     snprintf(buf, len, "%s.%03ld", ts, tv.tv_usec / 1000);
 }
 
+static void to_event_label(const char *in, char *out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    if (!in) return;
+    size_t j = 0; for (size_t i = 0; in[i] && j + 1 < cap; ++i) {
+        char c = in[i];
+        if (c == ' ') c = '_';
+        out[j++] = (char)toupper((unsigned char)c);
+    }
+    out[j] = '\0';
+}
+
+static void ensure_parent_dir(const char *path) {
+    if (!path) return;
+    const char *slash = strrchr(path, '/');
+    if (!slash) return;
+    char dir[512]; size_t dl = (size_t)(slash - path);
+    if (dl >= sizeof(dir)) dl = sizeof(dir) - 1;
+    memcpy(dir, path, dl); dir[dl] = '\0';
+    struct stat st;
+    if (stat(dir, &st) == 0) return;
+    (void)mkdir(dir, 0755);
+}
+
 void nm_log_init(const char *file_path) {
     pthread_mutex_lock(&g_log_lock);
-    if (file_path && !g_log_file) {
-        g_log_file = fopen(file_path, "a");
+    if (!g_log_file) {
+        const char *path = file_path ? file_path : "logs/nm.log";
+        ensure_parent_dir(path);
+        g_log_file = fopen(path, "a");
         if (g_log_file) setvbuf(g_log_file, NULL, _IOLBF, 0);
     }
     pthread_mutex_unlock(&g_log_lock);
@@ -43,26 +74,30 @@ void nm_log_shutdown(void) {
 
 void nm_log_event(nm_log_event_t type, const char *fmt, ...) {
     char tbuf[80]; now_ts(tbuf, sizeof(tbuf));
-    const char *label = event_label(type);
+    const char *lvl = (type == LOG_ERROR) ? "ERROR" : "INFO";
+    char evbuf[64]; to_event_label(event_label(type), evbuf, sizeof(evbuf));
 
-    va_list ap;
-    va_start(ap, fmt);
+    char details[1024]; details[0] = '\0';
+    if (fmt) {
+        va_list ap; va_start(ap, fmt);
+        vsnprintf(details, sizeof(details), fmt, ap);
+        va_end(ap);
+    }
 
+    int pid = (int)getpid();
     pthread_mutex_lock(&g_log_lock);
-    fprintf(stderr, "[%s] %s: ", label, tbuf);
-    vfprintf(stderr, fmt, ap);
-    fputc('\n', stderr);
+    fprintf(stderr, "%s [NM][pid=%d] %s %s%s%s\n",
+            tbuf, pid, lvl, evbuf,
+            details[0] ? " " : "",
+            details[0] ? details : "");
     if (g_log_file) {
-        va_list ap2; va_copy(ap2, ap);
-        fprintf(g_log_file, "[%s] %s: ", label, tbuf);
-        vfprintf(g_log_file, fmt, ap2);
-        fputc('\n', g_log_file);
+        fprintf(g_log_file, "%s [NM][pid=%d] %s %s%s%s\n",
+                tbuf, pid, lvl, evbuf,
+                details[0] ? " " : "",
+                details[0] ? details : "");
         fflush(g_log_file);
-        va_end(ap2);
     }
     pthread_mutex_unlock(&g_log_lock);
-
-    va_end(ap);
 }
 
 void nm_log_packet(nm_log_event_t type, const char *direction, const ProtocolMessage *pm) {

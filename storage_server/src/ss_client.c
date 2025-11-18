@@ -4,6 +4,7 @@
 #include "ss_text.h"
 #include "ss_locks.h"
 #include "ss_history.h"
+#include "ss_meta.h"
 #include "log_common.h"
 
 #include <pthread.h>
@@ -93,6 +94,9 @@ static int handle_undo(ss_sock_t s, const char *root, const char *filename) {
     }
     int wr = ss_text_write_file_atomic(root, filename, snap, slen);
     free(snap);
+    if (wr == 0) {
+        (void)ss_meta_touch_update(root, filename);
+    }
     ss_lock_file_release(filename, owner);
     if (wr != 0) { ss_send_line(s, "ERROR: IO_ERROR"); return -1; }
     ss_send_line(s, "OK");
@@ -178,7 +182,9 @@ static int handle_info(ss_sock_t s, const char *root, const char *filename) {
     // Send owner/group
     struct passwd *pw = getpwuid(st.st_uid);
     struct group *gr = getgrgid(st.st_gid);
-    snprintf(line, sizeof(line), "Owner:       %s (UID: %d)", pw ? pw->pw_name : "unknown", (int)st.st_uid);
+    SSMeta meta; int mrc = ss_meta_load(root, filename, &meta);
+    const char *owner_name = (mrc == 0 && meta.owner[0]) ? meta.owner : (pw ? pw->pw_name : "unknown");
+    snprintf(line, sizeof(line), "Owner:       %s (UID: %d)", owner_name, (int)st.st_uid);
     ss_send_line(s, line);
     snprintf(line, sizeof(line), "Group:       %s (GID: %d)", gr ? gr->gr_name : "unknown", (int)st.st_gid);
     ss_send_line(s, line);
@@ -271,16 +277,38 @@ static void* client_session(void *argp) {
             ss_net_close(s);
             return NULL;
         }
-        if (doc.count == 0 && sentence_no == 0) {
-            SSSentence ns; memset(&ns, 0, sizeof(ns));
-            SSSentence *arr = (SSSentence*)realloc(doc.sentences, sizeof(SSSentence) * (doc.count + 1));
-            if (arr) { doc.sentences = arr; doc.sentences[doc.count] = ns; doc.count += 1; }
-        }
-        if (sentence_no < 0 || sentence_no >= doc.count) {
-            ss_send_line(s, "ERROR: INVALID_SENTENCE");
+        // Validate/append target sentence: allow appending a NEW sentence only when
+        // sentence_no equals current count AND last sentence has a delimiter.
+        if (sentence_no < 0) {
+            ss_send_line(s, "ERROR: Sentence index out of range.");
             ss_text_free(&doc);
             ss_net_close(s);
             return NULL;
+        }
+        if (sentence_no > doc.count) {
+            ss_send_line(s, "ERROR: Sentence index out of range.");
+            ss_text_free(&doc);
+            ss_net_close(s);
+            return NULL;
+        }
+        if (sentence_no == doc.count) {
+            if (doc.count >= 2 && doc.sentences[doc.count - 1].delim == 0) {
+                ss_send_line(s, "ERROR: Sentence index out of range.");
+                ss_text_free(&doc);
+                ss_net_close(s);
+                return NULL;
+            }
+            SSSentence ns; memset(&ns, 0, sizeof(ns));
+            SSSentence *arr = (SSSentence*)realloc(doc.sentences, sizeof(SSSentence) * (doc.count + 1));
+            if (!arr) {
+                ss_send_line(s, "ERROR: NO_MEMORY");
+                ss_text_free(&doc);
+                ss_net_close(s);
+                return NULL;
+            }
+            doc.sentences = arr;
+            doc.sentences[doc.count] = ns;
+            doc.count += 1;
         }
         uint64_t owner = alloc_owner_id();
         if (ss_lock_write_acquire(filename, sentence_no, owner, 5000) != 0) {
@@ -343,6 +371,7 @@ static void* client_session(void *argp) {
                 ss_lock_release_all(owner);
                 ss_text_free(&doc);
                 if (cr == 0) {
+                    (void)ss_meta_touch_update(storage_root, filename);
                     ss_send_line(s, "OK");
                 } else {
                     ss_send_line(s, "ERROR: COMMIT_FAIL");
@@ -352,23 +381,90 @@ static void* client_session(void *argp) {
             }
             int idx = -1; int pos = 0;
             if (sscanf(line, "%d %n", &idx, &pos) >= 1 && idx >= 0) {
+                SSSentence *sen = &doc.sentences[sentence_no];
                 const char *content = line + pos;
                 while (*content == ' ') content++;
                 if (!content) content = "";
                 size_t content_len = strlen(content);
-                char dbg[128]; snprintf(dbg, sizeof(dbg), "parsed idx=%d pos=%d", idx, pos);
-                log_info("WRITE_UPDATE_PARSE", dbg);
-                char dbg2[128]; snprintf(dbg2, sizeof(dbg2), "apply idx=%d", idx);
-                log_info("WRITE_UPDATE_APPLY", dbg2);
-                int ar = ss_text_apply_n(&doc, sentence_no, idx, content, content_len);
-                char dbg3[128]; snprintf(dbg3, sizeof(dbg3), "apply rc=%d", ar);
-                log_info("WRITE_UPDATE_RESULT", dbg3);
-                if (ar != 0) {
-                    // abort session on invalid index or apply failure
+
+                // Bounds: allow 0 .. count+1 (idx==count+1 means append at end)
+                if (idx > sen->count + 1) {
                     ss_lock_release_all(owner);
                     ss_text_free(&doc);
+                    ss_send_line(s, "ERROR: Word index out of range.");
                     ss_net_close(s);
                     return NULL;
+                }
+
+                // Compute insertion position (0-based) using BEFORE semantics with 1-based indices:
+                // idx==0 => insert at start (pos0=0)
+                // idx in [1..count] => insert before that word (pos0=idx-1)
+                // idx==count+1 => append at end (pos0=count)
+                int pos0 = 0;
+                if (idx == 0) pos0 = 0;
+                else if (idx <= sen->count) pos0 = idx - 1;
+                else /* idx == sen->count + 1 */ pos0 = sen->count;
+
+                // Handle sentence delimiter in content: split at first . ! ?
+                const char *pdelim = strpbrk(content, ".!?");
+                if (pdelim) {
+                    char delimc = *pdelim;
+                    // left part without trailing spaces
+                    const char *left = content;
+                    size_t left_len = (size_t)(pdelim - content);
+                    while (left_len > 0 && isspace((unsigned char)left[left_len-1])) left_len--;
+
+                    if (left_len > 0) {
+                        int ar = ss_text_apply_n(&doc, sentence_no, pos0, left, left_len);
+                        if (ar != 0) {
+                            ss_lock_release_all(owner);
+                            ss_text_free(&doc);
+                            ss_net_close(s);
+                            return NULL;
+                        }
+                        // update local pointer after possible reallocation
+                        sen = &doc.sentences[sentence_no];
+                    }
+                    // set delimiter on current sentence
+                    sen->delim = delimc;
+
+                    // prepare right part (trim leading spaces)
+                    const char *right = pdelim + 1;
+                    while (*right == ' ') right++;
+                    size_t right_len = strlen(right);
+                    if (right_len > 0) {
+                        // ensure next sentence exists
+                        if (sentence_no + 1 == doc.count) {
+                            SSSentence ns; memset(&ns, 0, sizeof(ns));
+                            SSSentence *arr = (SSSentence*)realloc(doc.sentences, sizeof(SSSentence) * (doc.count + 1));
+                            if (!arr) {
+                                ss_lock_release_all(owner);
+                                ss_text_free(&doc);
+                                ss_send_line(s, "ERROR: NO_MEMORY");
+                                ss_net_close(s);
+                                return NULL;
+                            }
+                            doc.sentences = arr;
+                            doc.sentences[doc.count] = ns;
+                            doc.count += 1;
+                        }
+                        // insert at beginning of the next sentence
+                        int ar2 = ss_text_apply_n(&doc, sentence_no + 1, 0, right, right_len);
+                        if (ar2 != 0) {
+                            ss_lock_release_all(owner);
+                            ss_text_free(&doc);
+                            ss_net_close(s);
+                            return NULL;
+                        }
+                    }
+                } else {
+                    int ar = ss_text_apply_n(&doc, sentence_no, pos0, content, content_len);
+                    if (ar != 0) {
+                        ss_lock_release_all(owner);
+                        ss_text_free(&doc);
+                        ss_net_close(s);
+                        return NULL;
+                    }
                 }
             }
         }
