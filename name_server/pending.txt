@@ -15,7 +15,7 @@ Bonus -
 
 we will see what we can do 
 
-Check points done , 
+Check points done , z
 probably try adding backup - RAID 1.
 
 
