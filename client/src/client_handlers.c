@@ -159,10 +159,44 @@ static int handle_exec(const ClientCommand *cmd, sock_t sock) {
     char kv[512];
     if (user && user[0]) snprintf(kv, sizeof(kv), "filename=%s;user=%s", cmd->filename, user);
     else snprintf(kv, sizeof(kv), "filename=%s", cmd->filename);
-    ProtocolMessage resp; int rc = nm_send_kv_request(sock, "EXEC", kv, &resp);
-    if (rc == 0) { printf("OK\n"); return 0; }
-    if (rc > 0) { printf("ERROR: %s\n", resp.payload); return 1; }
-    return -1;
+
+    ProtocolMessage req; memset(&req, 0, sizeof(req));
+    req.type = MSG_REQUEST;
+    req.sender = ROLE_CLIENT;
+    req.target = ROLE_NAME_SERVER;
+    snprintf(req.payload, sizeof(req.payload), "cmd=EXEC;%s", kv);
+    req.payload_length = (int)strlen(req.payload);
+
+    char out_line[MAX_MSG_SIZE];
+    serialize_message(&req, out_line);
+    if (send_line(sock, out_line) != 0) return -1;
+
+    for (;;) {
+        char in_line[MAX_MSG_SIZE];
+        int r = recv_line(sock, in_line, sizeof(in_line));
+        if (r <= 0) return -1;
+
+        ProtocolMessage msg; memset(&msg, 0, sizeof(msg));
+        if (deserialize_message(in_line, &msg) != 0) return -1;
+
+        if (msg.type == MSG_ERROR) {
+            printf("ERROR: %s\n", msg.payload);
+            return 1;
+        }
+
+        if (msg.type == MSG_DATA || msg.type == MSG_RESPONSE) {
+            if (msg.payload[0]) printf("%s\n", msg.payload);
+            else printf("\n");
+            continue;
+        }
+
+        if (msg.type == MSG_ACK) {
+            if (strstr(msg.payload, "cmd=EXEC_STOP")) {
+                return 0;
+            }
+            continue;
+        }
+    }
 }
 
 static int handle_delete(const ClientCommand *cmd, sock_t sock) {
