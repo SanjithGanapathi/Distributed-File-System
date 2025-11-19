@@ -7,7 +7,8 @@
 #include "../include/nm_view.h"
 #include "../include/nm_users.h"
 #include "../include/nm_log.h"
- #include "../../common/include/net_common.h"
+#include "../include/nm_cache.h"
+#include "../../common/include/net_common.h"
 
 static bool file_metadata_exists(const char *filename) {
     if (!filename || !*filename) {
@@ -162,6 +163,9 @@ static int record_file_metadata(const char *filename,
 
 out:
     pthread_mutex_unlock(&g_file_table_lock);
+    if (rc == 0) {
+        nm_cache_invalidate(filename);
+    }
     return rc;
 }
 
@@ -175,30 +179,10 @@ static int remove_file_metadata_entry(const char *filename) {
         removed = ht_delete(g_file_table, filename);
     }
     pthread_mutex_unlock(&g_file_table_lock);
+    if (removed) {
+        nm_cache_invalidate(filename);
+    }
     return removed;
-}
-
-static int resolve_file_storage_server(const char *filename,
-                                       char *out_ip,
-                                       size_t out_ip_len,
-                                       int *out_port) {
-    if (!filename || !*filename || !out_ip || !out_port) {
-        return -1;
-    }
-
-    int rc = -1;
-    pthread_mutex_lock(&g_file_table_lock);
-    if (g_file_table) {
-        struct FileMetadata *meta = ht_get(g_file_table, filename);
-        if (meta && meta->storage_server_ip && meta->storage_server_ip[0]) {
-            strncpy(out_ip, meta->storage_server_ip, out_ip_len - 1);
-            out_ip[out_ip_len - 1] = '\0';
-            *out_port = meta->ss_client_port;
-            rc = 0;
-        }
-    }
-    pthread_mutex_unlock(&g_file_table_lock);
-    return rc;
 }
 
 static int parse_username_from_body(const char *body, char *out, size_t max_out_len) {
@@ -413,8 +397,10 @@ void nm_handle_client_message(struct connection_ctx *ctx,
         /* EXEC */
         if (strcmp(cmd, "EXEC") == 0) {
             if (!filename[0]) { send_client_error(fd, "missing_filename", NULL); return; }
-            char ss_ip[INET_ADDRSTRLEN] = ""; int ss_port = -1;
-            if (resolve_file_storage_server(filename, ss_ip, sizeof(ss_ip), &ss_port) != 0) {
+            char ss_ip[INET_ADDRSTRLEN] = "";
+            int ss_client_port = -1;
+            int ss_nm_port = -1;
+            if (nm_cache_resolve(filename, ss_ip, sizeof(ss_ip), &ss_client_port, &ss_nm_port) != 0) {
                 char extra[256]; snprintf(extra, sizeof(extra), "filename=%s", filename);
                 send_client_error(fd, "file_not_found", extra); return;
             }
@@ -425,8 +411,8 @@ void nm_handle_client_message(struct connection_ctx *ctx,
             }
 
             sock_t ss;
-            if (tcp_connect(ss_ip, (uint16_t)ss_port, &ss) != 0) {
-                char extra[256]; snprintf(extra, sizeof(extra), "ip=%s;port=%d", ss_ip, ss_port);
+            if (tcp_connect(ss_ip, (uint16_t)ss_client_port, &ss) != 0) {
+                char extra[256]; snprintf(extra, sizeof(extra), "ip=%s;port=%d", ss_ip, ss_client_port);
                 send_client_error(fd, "storage_unreachable", extra); return;
             }
             char reqline[512]; snprintf(reqline, sizeof(reqline), "READ %s", filename);
@@ -639,9 +625,10 @@ void nm_handle_client_message(struct connection_ctx *ctx,
             }
 
             char ss_ip[INET_ADDRSTRLEN] = "";
-            int ss_port = -1;
+            int ss_client_port = -1;
+            int ss_nm_port = -1;
             fprintf(stderr, "DEBUG: Resolving file '%s' for %s from %s:%d\n", filename, cmd, peer_ip, peer_port);
-            if (resolve_file_storage_server(filename, ss_ip, sizeof(ss_ip), &ss_port) != 0) {
+            if (nm_cache_resolve(filename, ss_ip, sizeof(ss_ip), &ss_client_port, &ss_nm_port) != 0) {
                 fprintf(stderr, "%s: file '%s' not found in metadata from %s:%d\n", cmd, filename, peer_ip, peer_port);
                 char extra[256];
                 snprintf(extra, sizeof(extra), "filename=%s", filename);
@@ -664,7 +651,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 }
             }
 
-            fprintf(stderr, "DEBUG: File '%s' resolved to ss_ip=%s, ss_port=%d\n", filename, ss_ip, ss_port);
+            fprintf(stderr, "DEBUG: File '%s' resolved to ss_ip=%s, ss_port=%d\n", filename, ss_ip, ss_client_port);
 
             ProtocolMessage response;
             memset(&response, 0, sizeof(response));
@@ -672,14 +659,14 @@ void nm_handle_client_message(struct connection_ctx *ctx,
             response.sender = ROLE_NAME_SERVER;
             response.target = ROLE_CLIENT;
             response.payload_length = snprintf(response.payload, sizeof(response.payload),
-                                               "cmd=%s;ss_ip=%s;client_port=%d", cmd, ss_ip, ss_port);
+                                               "cmd=%s;ss_ip=%s;client_port=%d", cmd, ss_ip, ss_client_port);
             if (response.payload_length < 0) {
                 response.payload_length = 0;
                 response.payload[0] = '\0';
             }
 
             fprintf(stderr, "DEBUG: Sending %s response with payload: %s\n", cmd, response.payload);
-            printf("Sending %s storage server info to client: ip=%s, port=%d\n", cmd, ss_ip, ss_port);
+            printf("Sending %s storage server info to client: ip=%s, port=%d\n", cmd, ss_ip, ss_client_port);
             fflush(stdout);
 
             int send_rc = send_message(fd, &response);
@@ -846,6 +833,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                              strstr(storage_payload, "FILE_NOT_FOUND") != NULL;
 
             if (is_delete && not_found) {
+                remove_file_metadata_entry(filename);
                 send_client_error(fd, "file_not_found", NULL);
             } else {
                 send_client_error(fd, "storage_error", storage_payload[0] ? (char *)storage_payload : NULL);
