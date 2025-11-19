@@ -154,6 +154,16 @@ static int handle_create(const ClientCommand *cmd, sock_t sock) {
     if (rc > 0) { printf("ERROR: %s\n", resp.payload); return 1; }
     return -1;
 }
+static int handle_exec(const ClientCommand *cmd, sock_t sock) {
+    const char *user = client_get_username();
+    char kv[512];
+    if (user && user[0]) snprintf(kv, sizeof(kv), "filename=%s;user=%s", cmd->filename, user);
+    else snprintf(kv, sizeof(kv), "filename=%s", cmd->filename);
+    ProtocolMessage resp; int rc = nm_send_kv_request(sock, "EXEC", kv, &resp);
+    if (rc == 0) { printf("OK\n"); return 0; }
+    if (rc > 0) { printf("ERROR: %s\n", resp.payload); return 1; }
+    return -1;
+}
 
 static int handle_delete(const ClientCommand *cmd, sock_t sock) {
     const char *user = client_get_username();
@@ -356,7 +366,7 @@ int client_handle_command(const ClientCommand *cmd, sock_t sock) {
         case CMD_LIST: return handle_list(cmd, sock);
         case CMD_ADDACCESS: return handle_addaccess(cmd, sock);
         case CMD_REMACCESS: return handle_remaccess(cmd, sock);
-        case CMD_EXEC: return CLIENT_NOT_IMPL;
+        case CMD_EXEC: return handle_exec(cmd, sock);
         case CMD_QUIT:
         case CMD_EMPTY: return 0;
         default: return -1;

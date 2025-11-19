@@ -7,6 +7,7 @@
 #include "../include/nm_view.h"
 #include "../include/nm_users.h"
 #include "../include/nm_log.h"
+ #include "../../common/include/net_common.h"
 
 static bool file_metadata_exists(const char *filename) {
     if (!filename || !*filename) {
@@ -385,7 +386,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
         bool is_remacc = (strcmp(cmd, "REMACCESS") == 0);
         bool is_view   = (strcmp(cmd, "VIEW")   == 0);
 
-        if (!is_create && !is_delete && !is_write && !is_undo && !is_read && !is_stream && !is_info && !is_list && !is_addacc && !is_remacc && !is_view) {
+        if (!is_create && !is_delete && !is_write && !is_undo && !is_read && !is_stream && !is_info && !is_list && !is_addacc && !is_remacc && !is_view && strcmp(cmd, "EXEC") != 0) {
             fprintf(stderr, "Unsupported client command '%s' from %s:%d\n", cmd, peer_ip, peer_port);
             nm_log_event(LOG_ERROR, "unsupported_cmd cmd=%s ip=%s port=%d", cmd, peer_ip, peer_port);
             char extra[128];
@@ -406,6 +407,103 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 return;
             }
             (void)nm_handle_info(ctx, fd, peer_ip, peer_port, filename);
+            return;
+        }
+
+        /* EXEC */
+        if (strcmp(cmd, "EXEC") == 0) {
+            if (!filename[0]) { send_client_error(fd, "missing_filename", NULL); return; }
+            char ss_ip[INET_ADDRSTRLEN] = ""; int ss_port = -1;
+            if (resolve_file_storage_server(filename, ss_ip, sizeof(ss_ip), &ss_port) != 0) {
+                char extra[256]; snprintf(extra, sizeof(extra), "filename=%s", filename);
+                send_client_error(fd, "file_not_found", extra); return;
+            }
+            const char *actor = ctx->client_username;
+            if (!has_required_permission(filename, actor, 1)) {
+                char extra[256]; snprintf(extra, sizeof(extra), "op=EXEC;filename=%s;user=%s", filename, actor ? actor : "");
+                send_client_error(fd, "permission_denied", extra); return;
+            }
+
+            sock_t ss;
+            if (tcp_connect(ss_ip, (uint16_t)ss_port, &ss) != 0) {
+                char extra[256]; snprintf(extra, sizeof(extra), "ip=%s;port=%d", ss_ip, ss_port);
+                send_client_error(fd, "storage_unreachable", extra); return;
+            }
+            char reqline[512]; snprintf(reqline, sizeof(reqline), "READ %s", filename);
+            if (send_line(ss, reqline) != 0) { net_close(ss); send_client_error(fd, "storage_error", NULL); return; }
+            char ackline[1024]; int rr = recv_line(ss, ackline, sizeof(ackline));
+            if (rr <= 0) { net_close(ss); send_client_error(fd, "storage_error", NULL); return; }
+            if (strcmp(ackline, "OK") != 0) { net_close(ss); send_client_error(fd, "storage_error", ackline); return; }
+
+            char *script = NULL; size_t slen = 0, scap = 0;
+            for (;;) {
+                char linebuf[4096];
+                int lr = recv_line(ss, linebuf, sizeof(linebuf));
+                if (lr <= 0) { free(script); net_close(ss); send_client_error(fd, "storage_error", NULL); return; }
+                if (strcmp(linebuf, "DONE") == 0) break;
+                size_t L = (size_t)strlen(linebuf);
+                if (slen + L + 1 > scap) {
+                    size_t nc = scap ? scap * 2 : 8192;
+                    while (nc < slen + L + 1) nc *= 2;
+                    char *nb = (char*)realloc(script, nc);
+                    if (!nb) { free(script); net_close(ss); send_client_error(fd, "no_memory", NULL); return; }
+                    script = nb; scap = nc;
+                }
+                memcpy(script + slen, linebuf, L);
+                slen += L;
+                script[slen] = '\0';
+            }
+            net_close(ss);
+
+            char tmpname[] = "/tmp/nm_exec_XXXXXX";
+            int tfd = mkstemp(tmpname);
+            if (tfd < 0) { free(script); send_client_error(fd, "exec_prepare_failed", NULL); return; }
+            ssize_t off = 0; ssize_t tot = (ssize_t)slen;
+            while (off < tot) {
+                ssize_t w = write(tfd, script + off, (size_t)(tot - off));
+                if (w <= 0) { close(tfd); unlink(tmpname); free(script); send_client_error(fd, "exec_write_failed", NULL); return; }
+                off += w;
+            }
+            fsync(tfd);
+            close(tfd);
+
+            char cmdline[1024];
+            snprintf(cmdline, sizeof(cmdline), "bash %s 2>&1", tmpname);
+            FILE *pp = popen(cmdline, "r");
+            if (!pp) { unlink(tmpname); free(script); send_client_error(fd, "exec_failed", NULL); return; }
+            char outbuf[4096];
+            for (;;) {
+                if (!fgets(outbuf, sizeof(outbuf), pp)) break;
+                size_t len = strlen(outbuf);
+                while (len > 0 && (outbuf[len-1] == '\n' || outbuf[len-1] == '\r')) { outbuf[--len] = '\0'; }
+                size_t pos = 0;
+                while (pos < len) {
+                    ProtocolMessage out; memset(&out, 0, sizeof(out));
+                    out.type = MSG_DATA; out.sender = ROLE_NAME_SERVER; out.target = ROLE_CLIENT;
+                    size_t room = sizeof(out.payload) - 1;
+                    size_t chunk = (len - pos) < room ? (len - pos) : room;
+                    memcpy(out.payload, outbuf + pos, chunk);
+                    out.payload[chunk] = '\0';
+                    out.payload_length = (int)chunk;
+                    send_message(fd, &out);
+                    pos += chunk;
+                }
+                if (len == 0) {
+                    ProtocolMessage out; memset(&out, 0, sizeof(out));
+                    out.type = MSG_DATA; out.sender = ROLE_NAME_SERVER; out.target = ROLE_CLIENT;
+                    out.payload[0] = '\0'; out.payload_length = 0;
+                    send_message(fd, &out);
+                }
+            }
+            pclose(pp);
+            unlink(tmpname);
+            free(script);
+
+            ProtocolMessage stop; memset(&stop, 0, sizeof(stop));
+            stop.type = MSG_ACK; stop.sender = ROLE_NAME_SERVER; stop.target = ROLE_CLIENT;
+            stop.payload_length = snprintf(stop.payload, sizeof(stop.payload), "cmd=EXEC_STOP");
+            if (stop.payload_length < 0) { stop.payload_length = 0; stop.payload[0] = '\0'; }
+            send_message(fd, &stop);
             return;
         }
 

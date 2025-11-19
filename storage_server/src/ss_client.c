@@ -48,7 +48,22 @@ static int handle_read(ss_sock_t s, const char *root, const char *filename) {
     if (ss_send_line(s, "OK") != 0) { ss_text_free(&doc); return -1; }
     char *buf = NULL; size_t bl = 0;
     if (ss_text_to_string(&doc, &buf, &bl) == 0 && buf) {
-        (void)ss_send_line(s, buf);
+        const size_t CHUNK = 2048;
+        size_t sent = 0;
+        if (bl == 0) {
+            (void)ss_send_line(s, "");
+        } else {
+            while (sent < bl) {
+                size_t n = bl - sent;
+                if (n > CHUNK) n = CHUNK;
+                char tmp[2100];
+                if (n >= sizeof(tmp)) n = sizeof(tmp) - 1;
+                memcpy(tmp, buf + sent, n);
+                tmp[n] = '\0';
+                (void)ss_send_line(s, tmp);
+                sent += n;
+            }
+        }
         free(buf);
     } else {
         (void)ss_send_line(s, "");
