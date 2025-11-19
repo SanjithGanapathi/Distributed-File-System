@@ -8,6 +8,101 @@
 #include "../include/nm_users.h"
 #include "../include/nm_log.h"
 
+static int tcp_connect_simple(const char *ip, int port) {
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) return -1;
+    struct sockaddr_in a; memset(&a, 0, sizeof(a));
+    a.sin_family = AF_INET; a.sin_port = htons((uint16_t)port);
+    if (inet_pton(AF_INET, ip, &a.sin_addr) != 1) { close(fd); return -1; }
+    if (connect(fd, (struct sockaddr *)&a, sizeof(a)) < 0) { close(fd); return -1; }
+    return fd;
+}
+
+static int send_all_fd(int fd, const char *data, size_t len) {
+    size_t off = 0; while (off < len) { ssize_t n = send(fd, data + off, len - off, 0); if (n <= 0) return -1; off += (size_t)n; } return 0;
+}
+
+static int send_line_fd(int fd, const char *line) {
+    if (!line) return -1; size_t len = strlen(line);
+    if (send_all_fd(fd, line, len) != 0) return -1; char nl = '\n'; return send_all_fd(fd, &nl, 1);
+}
+
+static int recv_line_fd(int fd, char *buf, size_t cap) {
+    if (!buf || cap == 0) return -1; size_t i = 0; for (;;) { char c; ssize_t r = recv(fd, &c, 1, 0); if (r < 0) return -1; if (r == 0) { if (i == 0) return 0; break; } if (c == '\n') break; if (i + 1 < cap) buf[i++] = c; } if (i > 0 && buf[i-1] == '\r') i--; buf[i] = '\0'; return (int)i;
+}
+
+static int send_data_chunk(int client_fd, const char *data, size_t len) {
+    ProtocolMessage out; memset(&out, 0, sizeof(out));
+    out.type = MSG_DATA; out.sender = ROLE_NAME_SERVER; out.target = ROLE_CLIENT;
+    size_t off = 0; while (off < len) {
+        size_t chunk = len - off; if (chunk >= (size_t)MAX_PAYLOAD_SIZE) chunk = (size_t)MAX_PAYLOAD_SIZE - 1;
+        memcpy(out.payload, data + off, chunk); out.payload[chunk] = '\0'; out.payload_length = (int)chunk;
+        if (send_message(client_fd, &out) != 0) return -1; off += chunk;
+    }
+    return 0;
+}
+
+static int fetch_script_to_tmp(const char *ip, int client_port, const char *filename, char *out_path, size_t out_len, size_t max_bytes, char *errbuf, size_t errcap) {
+    int s = tcp_connect_simple(ip, client_port); if (s < 0) { if (errbuf && errcap) snprintf(errbuf, errcap, "storage_unreachable"); return -1; }
+    char line[2048]; char cmd[512]; snprintf(cmd, sizeof(cmd), "READ %s", filename);
+    if (send_line_fd(s, cmd) != 0) { close(s); if (errbuf && errcap) snprintf(errbuf, errcap, "storage_send_fail"); return -1; }
+    int r = recv_line_fd(s, line, sizeof(line)); if (r <= 0) { close(s); if (errbuf && errcap) snprintf(errbuf, errcap, "storage_empty"); return -1; }
+    if (strcmp(line, "OK") != 0) { close(s); if (errbuf && errcap) snprintf(errbuf, errcap, "%s", line); return -1; }
+    char tmpl[] = "/tmp/nm_exec_XXXXXX"; int fd = mkstemp(tmpl); if (fd < 0) { close(s); if (errbuf && errcap) snprintf(errbuf, errcap, "tempfile_fail"); return -1; }
+    size_t total = 0; for (;;) {
+        int rr = recv_line_fd(s, line, sizeof(line)); if (rr <= 0) { close(fd); unlink(tmpl); close(s); if (errbuf && errcap) snprintf(errbuf, errcap, "storage_read_fail"); return -1; }
+        if (strcmp(line, "DONE") == 0) break;
+        size_t L = strlen(line); if (total + L + 1 > max_bytes) { close(fd); unlink(tmpl); close(s); if (errbuf && errcap) snprintf(errbuf, errcap, "file_too_large"); return -1; }
+        if (write(fd, line, L) != (ssize_t)L) { close(fd); unlink(tmpl); close(s); if (errbuf && errcap) snprintf(errbuf, errcap, "write_fail"); return -1; }
+        if (write(fd, "\n", 1) != 1) { close(fd); unlink(tmpl); close(s); if (errbuf && errcap) snprintf(errbuf, errcap, "write_fail"); return -1; }
+        total += L + 1;
+    }
+    fchmod(fd, 0700); close(fd); close(s);
+    strncpy(out_path, tmpl, out_len - 1); out_path[out_len - 1] = '\0';
+    return 0;
+}
+
+static int run_bash_and_stream(int client_fd, const char *path, int *exit_code_out) {
+    int pfd[2]; if (pipe(pfd) != 0) return -1;
+    pid_t pid = fork();
+    if (pid == 0) {
+        dup2(pfd[1], STDOUT_FILENO); dup2(pfd[1], STDERR_FILENO);
+        close(pfd[0]); close(pfd[1]);
+        execl("/bin/bash", "bash", path, (char*)NULL);
+        _exit(127);
+    }
+    close(pfd[1]);
+    char buf[4096]; size_t used = 0;
+    for (;;) {
+        ssize_t n = read(pfd[0], buf + used, sizeof(buf) - used);
+        if (n > 0) {
+            used += (size_t)n; size_t start = 0;
+            for (size_t i = 0; i < used; ++i) {
+                if (buf[i] == '\n') {
+                    if (send_data_chunk(client_fd, buf + start, i - start) != 0) { close(pfd[0]); return -1; }
+                    start = i + 1;
+                }
+            }
+            if (start > 0) {
+                memmove(buf, buf + start, used - start); used -= start;
+            }
+            if (used == sizeof(buf)) {
+                if (send_data_chunk(client_fd, buf, used) != 0) { close(pfd[0]); return -1; }
+                used = 0;
+            }
+            continue;
+        }
+        if (n == 0) break;
+        if (errno == EINTR) continue; else break;
+    }
+    if (used > 0) {
+        if (send_data_chunk(client_fd, buf, used) != 0) { close(pfd[0]); return -1; }
+    }
+    close(pfd[0]);
+    int status = 0; int code = 0; if (waitpid(pid, &status, 0) > 0) { if (WIFEXITED(status)) code = WEXITSTATUS(status); else if (WIFSIGNALED(status)) code = 128 + WTERMSIG(status); }
+    if (exit_code_out) *exit_code_out = code;
+    return 0;
+}
 static bool file_metadata_exists(const char *filename) {
     if (!filename || !*filename) {
         return false;
@@ -385,7 +480,9 @@ void nm_handle_client_message(struct connection_ctx *ctx,
         bool is_remacc = (strcmp(cmd, "REMACCESS") == 0);
         bool is_view   = (strcmp(cmd, "VIEW")   == 0);
 
-        if (!is_create && !is_delete && !is_write && !is_undo && !is_read && !is_stream && !is_info && !is_list && !is_addacc && !is_remacc && !is_view) {
+        bool is_exec   = (strcmp(cmd, "EXEC")   == 0);
+
+        if (!is_create && !is_delete && !is_write && !is_undo && !is_read && !is_stream && !is_info && !is_list && !is_addacc && !is_remacc && !is_view && !is_exec) {
             fprintf(stderr, "Unsupported client command '%s' from %s:%d\n", cmd, peer_ip, peer_port);
             nm_log_event(LOG_ERROR, "unsupported_cmd cmd=%s ip=%s port=%d", cmd, peer_ip, peer_port);
             char extra[128];
@@ -398,6 +495,18 @@ void nm_handle_client_message(struct connection_ctx *ctx,
         if (extract_payload_value(pm.payload, "owner", owner, sizeof(owner)) != 0) {
             /* Many clients send 'user=' instead of 'owner=' */
             extract_payload_value(pm.payload, "user", owner, sizeof(owner));
+        }
+
+        if (is_exec) {
+            if (!filename[0]) { send_client_error(fd, "missing_filename", NULL); return; }
+            char ss_ip[INET_ADDRSTRLEN] = ""; int ss_port = -1;
+            if (resolve_file_storage_server(filename, ss_ip, sizeof(ss_ip), &ss_port) != 0) { char extra[256]; snprintf(extra, sizeof(extra), "filename=%s", filename); send_client_error(fd, "file_not_found", extra); return; }
+            const char *actor = ctx->client_username; if (!has_required_permission(filename, actor, 1)) { char extra[256]; snprintf(extra, sizeof(extra), "op=EXEC;filename=%s;user=%s", filename, actor ? actor : ""); send_client_error(fd, "permission_denied", extra); return; }
+            char tmp[128]; char err[128]; if (fetch_script_to_tmp(ss_ip, ss_port, filename, tmp, sizeof(tmp), 1024 * 1024, err, sizeof(err)) != 0) { send_client_error(fd, err[0] ? err : "exec_fetch_fail", NULL); return; }
+            int exit_code = 0; (void)run_bash_and_stream(fd, tmp, &exit_code); unlink(tmp);
+            ProtocolMessage stop; memset(&stop, 0, sizeof(stop)); stop.type = MSG_ACK; stop.sender = ROLE_NAME_SERVER; stop.target = ROLE_CLIENT; stop.payload_length = snprintf(stop.payload, sizeof(stop.payload), "cmd=EXEC_STOP;exit=%d", exit_code); if (stop.payload_length < 0) { stop.payload_length = 0; stop.payload[0] = '\0'; }
+            (void)send_message(fd, &stop);
+            return;
         }
 
         if (is_info) {

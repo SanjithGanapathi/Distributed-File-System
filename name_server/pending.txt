@@ -8,6 +8,10 @@ the name server should handle this properly with the hashtable.
 
 Caching is still pending. 
 
+Access control o(1) doubt
+
+VIEW and INFO command - cannot fetch data from storage server during a query. 
+Possibly try getting the SS to send a request to the NS once a change is done to a file.
 
 
 
