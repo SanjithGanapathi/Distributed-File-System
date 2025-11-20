@@ -70,6 +70,32 @@ static bool list_contains_user(const char *list, const char *user) {
     return false;
 }
 
+static bool list_remove_user(char *list, size_t cap, const char *user) {
+    if (!list || !list[0] || !user || !user[0]) return false;
+    char buf[512];
+    snprintf(buf, sizeof(buf), "%s", list);
+    char rebuilt[512];
+    rebuilt[0] = '\0';
+    char *save = NULL;
+    char *tok = strtok_r(buf, ",", &save);
+    bool removed = false;
+    while (tok) {
+        trim_token(tok);
+        if (tok[0] && strcmp(tok, user) == 0) {
+            removed = true;
+        } else if (tok[0]) {
+            if (rebuilt[0]) strncat(rebuilt, ",", sizeof(rebuilt) - strlen(rebuilt) - 1);
+            strncat(rebuilt, tok, sizeof(rebuilt) - strlen(rebuilt) - 1);
+        }
+        tok = strtok_r(NULL, ",", &save);
+    }
+    if (removed) {
+        strncpy(list, rebuilt, cap - 1);
+        list[cap - 1] = '\0';
+    }
+    return removed;
+}
+
 static bool list_append_user(char *list, size_t cap, const char *user) {
     if (!list || cap == 0 || !user || !user[0]) return false;
     if (list_contains_user(list, user)) return false;
@@ -258,9 +284,10 @@ int ss_meta_init_if_missing(const char *root, const char *filename, const char *
 }
 
 bool ss_meta_user_can_read(const SSMeta *meta, const char *user) {
-    if (!meta || !user || !user[0]) return false;
-    if (strcmp(user, GLOBAL_ACCESS_USER) == 0) return true;
+    if (!meta) return false;
     if (owner_unknown(meta->owner)) return true;
+    if (!user || !user[0]) return false;
+    if (strcmp(user, GLOBAL_ACCESS_USER) == 0) return true;
     if (meta->owner[0] && strcmp(meta->owner, user) == 0) return true;
     if (!meta->enforce_acl) return true;
     if (list_is_wildcard(meta->rw_users) || list_is_wildcard(meta->ro_users)) return true;
@@ -270,9 +297,10 @@ bool ss_meta_user_can_read(const SSMeta *meta, const char *user) {
 }
 
 bool ss_meta_user_can_write(const SSMeta *meta, const char *user) {
-    if (!meta || !user || !user[0]) return false;
-    if (strcmp(user, GLOBAL_ACCESS_USER) == 0) return true;
+    if (!meta) return false;
     if (owner_unknown(meta->owner)) return true;
+    if (!user || !user[0]) return false;
+    if (strcmp(user, GLOBAL_ACCESS_USER) == 0) return true;
     if (meta->owner[0] && strcmp(meta->owner, user) == 0) return true;
     if (!meta->enforce_acl) return true;
     if (list_is_wildcard(meta->rw_users)) return true;
@@ -289,6 +317,37 @@ int ss_meta_upgrade_acl(const char *root, const char *filename, const char *owne
         return ss_meta_save(root, filename, &m);
     }
     return 0;
+}
+
+int ss_meta_store_permission(const char *root, const char *filename, const char *user, int perm_level) {
+    if (!root || !filename || !user || !*user) return -1;
+    SSMeta meta;
+    int rc = ss_meta_load(root, filename, &meta);
+    if (rc != 0 && rc != -2) return rc;
+    bool changed = false;
+    if (perm_level >= 2) {
+        if (list_remove_user(meta.ro_users, sizeof(meta.ro_users), user)) changed = true;
+        if (list_append_user(meta.rw_users, sizeof(meta.rw_users), user)) changed = true;
+    } else {
+        if (list_remove_user(meta.rw_users, sizeof(meta.rw_users), user)) changed = true;
+        if (list_append_user(meta.ro_users, sizeof(meta.ro_users), user)) changed = true;
+    }
+    if (!changed) return 0;
+    meta.updated_at = (long long)time(NULL);
+    return ss_meta_save(root, filename, &meta);
+}
+
+int ss_meta_remove_permission(const char *root, const char *filename, const char *user) {
+    if (!root || !filename || !user || !*user) return -1;
+    SSMeta meta;
+    int rc = ss_meta_load(root, filename, &meta);
+    if (rc != 0 && rc != -2) return rc;
+    bool changed = false;
+    if (list_remove_user(meta.rw_users, sizeof(meta.rw_users), user)) changed = true;
+    if (list_remove_user(meta.ro_users, sizeof(meta.ro_users), user)) changed = true;
+    if (!changed) return 0;
+    meta.updated_at = (long long)time(NULL);
+    return ss_meta_save(root, filename, &meta);
 }
 
 int ss_meta_upgrade_all(const char *root, const char *owner_fallback) {

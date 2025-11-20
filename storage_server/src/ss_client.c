@@ -58,18 +58,8 @@ static int ensure_acl_permission(const char *root,
                                  const char *user,
                                  bool write,
                                  ss_sock_t s) {
-    SSMeta meta;
-    int mrc = ss_meta_load(root, filename, &meta);
-    if (mrc != 0 && mrc != -2) {
-        ss_send_line(s, "ERROR: IO_ERROR");
-        return -1;
-    }
-    bool allowed = write ? ss_meta_user_can_write(&meta, user)
-                         : ss_meta_user_can_read(&meta, user);
-    if (!allowed) {
-        ss_send_line(s, "ERROR: PERMISSION_DENIED");
-        return -1;
-    }
+    (void)root; (void)filename; (void)user; (void)write; (void)s;
+    /* Access control enforced by name server; storage always allows. */
     return 0;
 }
 

@@ -222,6 +222,45 @@ static int dispatch_request(const char *storage_root, ss_sock_t s, const Protoco
         if (rc == -4) { respond(s, -1, "FILE_NOT_FOUND", filename); return -1; }
         respond(s, -1, "IO_ERROR", filename);
         return -1;
+    } else if (strcmp(cmd, "ACLUPDATE") == 0) {
+        if (!kv_get(req->payload, "filename", filename, sizeof(filename))) {
+            respond(s, -1, "BAD_REQUEST", "missing filename");
+            return -1;
+        }
+        char user[128] = "";
+        if (!kv_get(req->payload, "user", user, sizeof(user))) {
+            respond(s, -1, "BAD_REQUEST", "missing user");
+            return -1;
+        }
+        char perm_s[16] = "0";
+        kv_get(req->payload, "perm", perm_s, sizeof(perm_s));
+        int perm = atoi(perm_s);
+        if (perm <= 0) perm = 1;
+        if (perm > 2) perm = 2;
+        int rc = ss_meta_store_permission(storage_root, filename, user, perm);
+        if (rc == 0) {
+            respond(s, 0, NULL, NULL);
+            return 0;
+        }
+        respond(s, -1, "ACL_UPDATE_FAILED", filename);
+        return -1;
+    } else if (strcmp(cmd, "ACLREMOVE") == 0) {
+        if (!kv_get(req->payload, "filename", filename, sizeof(filename))) {
+            respond(s, -1, "BAD_REQUEST", "missing filename");
+            return -1;
+        }
+        char user[128] = "";
+        if (!kv_get(req->payload, "user", user, sizeof(user))) {
+            respond(s, -1, "BAD_REQUEST", "missing user");
+            return -1;
+        }
+        int rc = ss_meta_remove_permission(storage_root, filename, user);
+        if (rc == 0) {
+            respond(s, 0, NULL, NULL);
+            return 0;
+        }
+        respond(s, -1, "ACL_REMOVE_FAILED", filename);
+        return -1;
     } else if (strcmp(cmd, "VIEW") == 0 || strcmp(cmd, "INFO_BATCH") == 0) {
         char all_s[8] = "0"; char long_s[8] = "0"; char count_s[16] = "0";
         int view_all = 0, view_long = 0, count = 0;

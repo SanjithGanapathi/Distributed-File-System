@@ -23,6 +23,66 @@ static bool file_metadata_exists(const char *filename) {
     return exists;
 }
 
+static void forward_acl_update_to_storage(const char *filename,
+                                          const char *target_user,
+                                          int perm_level,
+                                          bool is_remove) {
+    if (!filename || !*filename || !target_user || !*target_user) return;
+    char ss_ip[INET_ADDRSTRLEN] = "";
+    int ss_nm_port = -1;
+    int ss_client_port = -1;
+
+    pthread_mutex_lock(&g_file_table_lock);
+    if (g_file_table) {
+        struct FileMetadata *meta = ht_get(g_file_table, filename);
+        if (meta && meta->storage_server_ip && meta->storage_server_ip[0]) {
+            strncpy(ss_ip, meta->storage_server_ip, sizeof(ss_ip) - 1);
+            ss_ip[sizeof(ss_ip) - 1] = '\0';
+            ss_nm_port = meta->ss_ns_port;
+            ss_client_port = meta->ss_client_port;
+        }
+    }
+    pthread_mutex_unlock(&g_file_table_lock);
+
+    if (!ss_ip[0] || ss_nm_port <= 0) {
+        nm_log_event(LOG_ERROR, "acl sync skipped file=%s reason=no_storage_mapping", filename);
+        return;
+    }
+
+    struct storage_server_entry target;
+    memset(&target, 0, sizeof(target));
+    strncpy(target.ip, ss_ip, sizeof(target.ip) - 1);
+    target.ip[sizeof(target.ip) - 1] = '\0';
+    target.nm_port = ss_nm_port;
+    target.client_port = ss_client_port;
+
+    ProtocolMessage req;
+    memset(&req, 0, sizeof(req));
+    req.type = MSG_REQUEST;
+    req.sender = ROLE_NAME_SERVER;
+    req.target = ROLE_STORAGE_SERVER;
+
+    if (is_remove) {
+        req.payload_length = snprintf(req.payload, sizeof(req.payload),
+                                      "cmd=ACLREMOVE;filename=%s;user=%s",
+                                      filename, target_user);
+    } else {
+        req.payload_length = snprintf(req.payload, sizeof(req.payload),
+                                      "cmd=ACLUPDATE;filename=%s;user=%s;perm=%d",
+                                      filename, target_user, perm_level);
+    }
+    if (req.payload_length < 0) req.payload_length = 0;
+
+    ProtocolMessage resp;
+    memset(&resp, 0, sizeof(resp));
+    int rc = storage_forward_request(&target, &req, &resp);
+    if (rc != 0 || resp.type != MSG_ACK) {
+        nm_log_event(LOG_ERROR, "acl sync_failed file=%s user=%s rc=%d", filename, target_user, rc);
+    } else {
+        nm_log_event(LOG_CLIENT_REQUEST, "acl sync_ok file=%s user=%s", filename, target_user);
+    }
+}
+
 /* Returns 1 if user is creator or has required permission level, 0 otherwise. */
 static int has_required_permission(const char *filename,
                                    const char *username,
@@ -350,6 +410,11 @@ void nm_handle_client_message(struct connection_ctx *ctx,
 
                 if (touched_acl) {
                     nm_cache_update_acl(acl_file);
+                    if (strcmp(op, "REMACCESS") == 0) {
+                        forward_acl_update_to_storage(acl_file, acl_user, 0, true);
+                    } else {
+                        forward_acl_update_to_storage(acl_file, acl_user, acl_perm, false);
+                    }
                 }
 
                 char ack_payload[256];
@@ -635,6 +700,11 @@ void nm_handle_client_message(struct connection_ctx *ctx,
 
             if (touched_acl) {
                 nm_cache_update_acl(filename);
+                if (is_remacc) {
+                    forward_acl_update_to_storage(filename, target_user, 0, true);
+                } else {
+                    forward_acl_update_to_storage(filename, target_user, set_perm, false);
+                }
             }
 
             char ack_payload[256];
