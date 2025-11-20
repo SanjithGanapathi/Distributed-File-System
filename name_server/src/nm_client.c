@@ -28,6 +28,10 @@ static int has_required_permission(const char *filename,
                                    const char *username,
                                    int required_level) {
     if (!filename || !*filename || !username || !*username) return 0;
+    int cache_allowed = 0;
+    if (nm_cache_check_permission(filename, username, required_level, &cache_allowed) == 0 && cache_allowed) {
+        return 1;
+    }
     int allowed = 0;
     pthread_mutex_lock(&g_file_table_lock);
     if (g_file_table) {
@@ -313,6 +317,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 }
 
                 int ok = 1;
+                int touched_acl = 0;
                 if (strcmp(op, "ADDACCESS") == 0) {
                     /* Do not reduce owner's permission; if target is creator, keep owner */
                     if (creator[0] && strcmp(acl_user, creator) == 0) {
@@ -321,6 +326,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                         ok = permissions_set(meta, acl_user, acl_perm);
                     }
                     meta->last_edit_time = time(NULL);
+                    touched_acl = 1;
                 } else if (strcmp(op, "REMACCESS") == 0) {
                     if (creator[0] && strcmp(acl_user, creator) == 0) {
                         pthread_mutex_unlock(&g_file_table_lock);
@@ -330,6 +336,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                     }
                     (void)permissions_remove(meta, acl_user); /* ok even if not present */
                     meta->last_edit_time = time(NULL);
+                    touched_acl = 1;
                 }
                 pthread_mutex_unlock(&g_file_table_lock);
 
@@ -337,6 +344,10 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                     nm_log_event(LOG_ERROR, "acl update_failed op=%s file=%s user=%s", op, acl_file, acl_user);
                     send_client_error(fd, "acl_update_failed", NULL);
                     return;
+                }
+
+                if (touched_acl) {
+                    nm_cache_update_acl(acl_file);
                 }
 
                 char ack_payload[256];
@@ -579,6 +590,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
             }
 
             int ok = 1;
+            int touched_acl = 0;
             if (is_addacc) {
                 if (creator[0] && strcmp(target_user, creator) == 0) {
                     /* no-op for creator, keep owner level */
@@ -586,6 +598,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                     ok = permissions_set(meta, target_user, set_perm);
                 }
                 meta->last_edit_time = time(NULL);
+                touched_acl = 1;
             } else { /* REMACCESS */
                 if (creator[0] && strcmp(target_user, creator) == 0) {
                     pthread_mutex_unlock(&g_file_table_lock);
@@ -595,6 +608,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 }
                 (void)permissions_remove(meta, target_user);
                 meta->last_edit_time = time(NULL);
+                touched_acl = 1;
             }
             /* Verify stored permission after update */
             int stored = permissions_get(meta, target_user);
@@ -605,6 +619,10 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 nm_log_event(LOG_ERROR, "acl update_failed cmd=%s file=%s user=%s", cmd, filename, target_user);
                 send_client_error(fd, "acl_update_failed", NULL);
                 return;
+            }
+
+            if (touched_acl) {
+                nm_cache_update_acl(filename);
             }
 
             char ack_payload[256];

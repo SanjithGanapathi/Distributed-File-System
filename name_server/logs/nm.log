@@ -533,3 +533,9 @@
 2025-11-20 02:18:49.774 [NM][pid=568517] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=49 payload='cmd=CREATE;filename=feetpics.txt;user=gaypornuser'
 2025-11-20 02:18:49.802 [NM][pid=568517] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
 2025-11-20 02:18:49.803 [NM][pid=568517] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 13:35:59.112 [NM][pid=23476] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=15 payload='username=Mogger'
+2025-11-20 13:35:59.113 [NM][pid=23476] INFO CLIENT_REGISTER username=Mogger ip=192.168.137.169 port=39780
+2025-11-20 13:35:59.113 [NM][pid=23476] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=25 payload='status=ok;username=Mogger'
+2025-11-20 13:35:59.113 [NM][pid=23476] INFO CLIENT_REGISTER user_added username=Mogger
+2025-11-20 13:36:10.416 [NM][pid=23476] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=40 payload='cmd=CREATE;filename=nags.txt;user=Mogger'
+2025-11-20 13:36:10.416 [NM][pid=23476] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=37 payload='status=fail;reason=no_storage_servers'
