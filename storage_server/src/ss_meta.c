@@ -260,6 +260,7 @@ int ss_meta_init_if_missing(const char *root, const char *filename, const char *
 bool ss_meta_user_can_read(const SSMeta *meta, const char *user) {
     if (!meta || !user || !user[0]) return false;
     if (strcmp(user, GLOBAL_ACCESS_USER) == 0) return true;
+    if (owner_unknown(meta->owner)) return true;
     if (meta->owner[0] && strcmp(meta->owner, user) == 0) return true;
     if (!meta->enforce_acl) return true;
     if (list_is_wildcard(meta->rw_users) || list_is_wildcard(meta->ro_users)) return true;
@@ -271,6 +272,7 @@ bool ss_meta_user_can_read(const SSMeta *meta, const char *user) {
 bool ss_meta_user_can_write(const SSMeta *meta, const char *user) {
     if (!meta || !user || !user[0]) return false;
     if (strcmp(user, GLOBAL_ACCESS_USER) == 0) return true;
+    if (owner_unknown(meta->owner)) return true;
     if (meta->owner[0] && strcmp(meta->owner, user) == 0) return true;
     if (!meta->enforce_acl) return true;
     if (list_is_wildcard(meta->rw_users)) return true;

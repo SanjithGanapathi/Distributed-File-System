@@ -319,6 +319,13 @@ int nm_cache_check_permission(const char *filename,
     pthread_mutex_lock(&g_cache_lock);
     struct cache_entry *node = find_entry(filename);
     if (node) {
+        if (node->creator[0] == '\0') {
+            *allowed_out = 1;
+            move_to_front(node);
+            pthread_mutex_unlock(&g_cache_lock);
+            nm_log_event(LOG_CLIENT_REQUEST, "cache perm open file=%s user=%s", filename, username);
+            return 0;
+        }
         if (node->creator[0] && strcmp(node->creator, username) == 0) {
             *allowed_out = 1;
             move_to_front(node);

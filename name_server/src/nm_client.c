@@ -38,7 +38,9 @@ static int has_required_permission(const char *filename,
         struct FileMetadata *meta = ht_get(g_file_table, filename);
         if (meta) {
             const char *creator = meta->creator_username ? meta->creator_username : "";
-            if (creator[0] && strcmp(creator, username) == 0) {
+            if (!creator[0]) {
+                allowed = 1;
+            } else if (creator[0] && strcmp(creator, username) == 0) {
                 allowed = 1;
             } else {
                 int p = permissions_get(meta, username);
