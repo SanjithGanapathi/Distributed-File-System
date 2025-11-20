@@ -87,7 +87,7 @@ static const char* kv_get(const char *payload, const char *key, char *buf, size_
     return NULL;
 }
 
-static int handle_create(const char *storage_root, const char *filename) {
+static int handle_create(const char *storage_root, const char *filename, const char *owner) {
     char path[PATH_MAX];
     if (build_path(path, sizeof(path), storage_root, filename) != 0) {
         return -2; // invalid name/path
@@ -99,7 +99,7 @@ static int handle_create(const char *storage_root, const char *filename) {
     }
     close(fd);
     // initialize metadata file if missing (owner unknown by default)
-    (void)ss_meta_init_if_missing(storage_root, filename, NULL);
+    (void)ss_meta_init_if_missing(storage_root, filename, owner);
     return 0;
 }
 
@@ -170,12 +170,16 @@ static void appendf_dyn(char **out, size_t *olen, size_t *ocap, const char *fmt,
 static int dispatch_request(const char *storage_root, ss_sock_t s, const ProtocolMessage *req) {
     char cmd[64] = "";
     char filename[256] = "";
+    char actor[64] = "";
 
     if (!kv_get(req->payload, "cmd", cmd, sizeof(cmd))) {
         log_error("CTRL_PARSE", "missing cmd");
         respond(s, -1, "BAD_REQUEST", "missing cmd");
         return -1;
     }
+
+    (void)kv_get(req->payload, "user", actor, sizeof(actor));
+    if (!actor[0]) snprintf(actor, sizeof(actor), "unknown");
 
     if (strcmp(cmd, "CREATE") == 0) {
         if (!kv_get(req->payload, "filename", filename, sizeof(filename))) {
@@ -184,7 +188,7 @@ static int dispatch_request(const char *storage_root, ss_sock_t s, const Protoco
         }
         char details[512]; snprintf(details, sizeof(details), "CREATE file=%s", filename);
         log_info("CTRL_REQ", details);
-        int rc = handle_create(storage_root, filename);
+        int rc = handle_create(storage_root, filename, actor);
         if (rc == 0) {
             log_info("CTRL_DONE", details);
             log_info("DEBUG_CREATE", "before respond");
@@ -203,6 +207,11 @@ static int dispatch_request(const char *storage_root, ss_sock_t s, const Protoco
         }
         char details[512]; snprintf(details, sizeof(details), "DELETE file=%s", filename);
         log_info("CTRL_REQ", details);
+        SSMeta meta; ss_meta_load(storage_root, filename, &meta);
+        if (!ss_meta_user_can_write(&meta, actor)) {
+            respond(s, -1, "PERMISSION_DENIED", filename);
+            return -1;
+        }
         int rc = handle_delete(storage_root, filename);
         if (rc == 0) {
             log_info("CTRL_DONE", details);

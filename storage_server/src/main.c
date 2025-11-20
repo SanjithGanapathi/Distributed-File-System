@@ -8,6 +8,7 @@
 #include "log_common.h"
 #include "ss_control.h"
 #include "ss_client.h"
+#include "ss_meta.h"
 
 #include <pthread.h>
 
@@ -60,6 +61,11 @@ int main(int argc, char **argv) {
     }
 
     ensure_dir(storage_root);
+    if (ss_meta_upgrade_all(storage_root, NULL) != 0) {
+        log_error("BOOT", "metadata upgrade failed");
+    } else {
+        log_info("BOOT", "metadata upgrade complete");
+    }
     if (ss_client_port > 0) {
         ClientThreadArg *cta = (ClientThreadArg*)malloc(sizeof(*cta));
         if (cta) {

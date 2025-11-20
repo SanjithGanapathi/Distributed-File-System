@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <ctype.h>
+#include <stdbool.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
 #include <time.h>
@@ -35,6 +36,41 @@ static void trim(char *s) {
     if (!s) return;
     size_t n = strlen(s);
     while (n > 0 && (s[n-1] == '\n' || s[n-1] == '\r' || isspace((unsigned char)s[n-1]))) s[--n] = '\0';
+}
+
+static int check_file_exists(const char *root, const char *filename, ss_sock_t s) {
+    if (!root || !filename || !*filename) {
+        ss_send_line(s, "ERROR: FILE_NOT_FOUND");
+        return -1;
+    }
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s", root, filename);
+    struct stat st;
+    if (stat(path, &st) != 0) {
+        ss_send_line(s, "ERROR: FILE_NOT_FOUND");
+        return -1;
+    }
+    return 0;
+}
+
+static int ensure_acl_permission(const char *root,
+                                 const char *filename,
+                                 const char *user,
+                                 bool write,
+                                 ss_sock_t s) {
+    SSMeta meta;
+    int mrc = ss_meta_load(root, filename, &meta);
+    if (mrc != 0 && mrc != -2) {
+        ss_send_line(s, "ERROR: IO_ERROR");
+        return -1;
+    }
+    bool allowed = write ? ss_meta_user_can_write(&meta, user)
+                         : ss_meta_user_can_read(&meta, user);
+    if (!allowed) {
+        ss_send_line(s, "ERROR: PERMISSION_DENIED");
+        return -1;
+    }
+    return 0;
 }
 
 static int handle_read(ss_sock_t s, const char *root, const char *filename) {
@@ -146,6 +182,39 @@ static void format_size(off_t size, char *buf, size_t cap) {
     }
 }
 
+static void format_epoch(long long epoch, char *buf, size_t cap) {
+    if (!buf || cap == 0) return;
+    if (epoch <= 0) {
+        snprintf(buf, cap, "-");
+        return;
+    }
+    time_t t = (time_t)epoch;
+    struct tm tmv;
+    if (!localtime_r(&t, &tmv)) {
+        snprintf(buf, cap, "-");
+        return;
+    }
+    strftime(buf, cap, "%Y-%m-%d %H:%M:%S", &tmv);
+}
+
+static size_t count_words_buffer(const char *data, size_t len) {
+    if (!data || len == 0) return 0;
+    size_t words = 0;
+    int in_word = 0;
+    for (size_t i = 0; i < len; ++i) {
+        unsigned char c = (unsigned char)data[i];
+        if (isspace(c)) {
+            if (in_word) in_word = 0;
+        } else {
+            if (!in_word) {
+                words++;
+                in_word = 1;
+            }
+        }
+    }
+    return words;
+}
+
 static int handle_info(ss_sock_t s, const char *root, const char *filename) {
     char path[1024];
     snprintf(path, sizeof(path), "%s/%s", root, filename);
@@ -157,80 +226,60 @@ static int handle_info(ss_sock_t s, const char *root, const char *filename) {
     }
     
     char line[2048];
-    char perms[12];
     char size_str[128];
-    char time_buf[64];
-    
-    // Format permissions
-    format_permissions(st.st_mode, perms, sizeof(perms));
-    
+    char created_buf[64];
+    char updated_buf[64];
+
     // Format size
     format_size(st.st_size, size_str, sizeof(size_str));
-    
+
     // Send header
     snprintf(line, sizeof(line), "=== File Information: %s ===", filename);
     ss_send_line(s, line);
     
-    // Send file type
-    const char *ftype = S_ISREG(st.st_mode) ? "Regular File" : 
-                        S_ISDIR(st.st_mode) ? "Directory" : 
+    // Gather filesystem-level metadata
+    SSMeta meta; int mrc = ss_meta_load(root, filename, &meta);
+    (void)mrc;
+    const char *owner_name = meta.owner[0] ? meta.owner : "unknown";
+    format_epoch(meta.created_at, created_buf, sizeof(created_buf));
+    format_epoch(meta.updated_at, updated_buf, sizeof(updated_buf));
+
+    // Compute content statistics
+    long long char_count = (long long)st.st_size;
+    size_t words = 0;
+    char *data = NULL; size_t data_len = 0;
+    if (ss_text_read_file(root, filename, &data, &data_len) == 0 && data) {
+        words = count_words_buffer(data, data_len);
+    }
+    if (data) free(data);
+
+    // Emit distributed filesystem metadata
+    const char *ftype = S_ISREG(st.st_mode) ? "Regular File" :
+                        S_ISDIR(st.st_mode) ? "Directory" :
                         S_ISLNK(st.st_mode) ? "Symbolic Link" : "Other";
     snprintf(line, sizeof(line), "Type:        %s", ftype);
     ss_send_line(s, line);
-    
-    // Send size
     snprintf(line, sizeof(line), "Size:        %s", size_str);
     ss_send_line(s, line);
-    
-    // Send permissions
-    snprintf(line, sizeof(line), "Permissions: %s (octal: %04o)", perms, st.st_mode & 0777);
+    snprintf(line, sizeof(line), "Characters:  %lld", char_count);
     ss_send_line(s, line);
-    
-    // Send inode
-    snprintf(line, sizeof(line), "Inode:       %lld", (long long)st.st_ino);
+    snprintf(line, sizeof(line), "Words:       %zu", words);
     ss_send_line(s, line);
-    
-    // Send links
-    snprintf(line, sizeof(line), "Links:       %lld", (long long)st.st_nlink);
+    snprintf(line, sizeof(line), "Owner:       %s", owner_name);
     ss_send_line(s, line);
-    
-    // Send owner/group
-    struct passwd *pw = getpwuid(st.st_uid);
-    struct group *gr = getgrgid(st.st_gid);
-    SSMeta meta; int mrc = ss_meta_load(root, filename, &meta);
-    const char *owner_name = (mrc == 0 && meta.owner[0]) ? meta.owner : (pw ? pw->pw_name : "unknown");
-    snprintf(line, sizeof(line), "Owner:       %s (UID: %d)", owner_name, (int)st.st_uid);
+    snprintf(line, sizeof(line), "Version:     %llu", (unsigned long long)meta.version);
     ss_send_line(s, line);
-    snprintf(line, sizeof(line), "Group:       %s (GID: %d)", gr ? gr->gr_name : "unknown", (int)st.st_gid);
+    snprintf(line, sizeof(line), "ACL Enforce: %s", meta.enforce_acl ? "yes" : "no");
     ss_send_line(s, line);
-    
-    // Send access time
-    strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_atime));
-    snprintf(line, sizeof(line), "Last Access: %s", time_buf);
+    snprintf(line, sizeof(line), "RW Users:    %s", meta.rw_users[0] ? meta.rw_users : "-");
     ss_send_line(s, line);
-    
-    // Send modification time
-    strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_mtime));
-    snprintf(line, sizeof(line), "Last Modify: %s", time_buf);
+    snprintf(line, sizeof(line), "RO Users:    %s", meta.ro_users[0] ? meta.ro_users : "-");
     ss_send_line(s, line);
-    
-    // Send status change time
-    strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_ctime));
-    snprintf(line, sizeof(line), "Last Change: %s", time_buf);
+    snprintf(line, sizeof(line), "Created At:  %s", created_buf);
     ss_send_line(s, line);
-    
-    // Send block info
-    snprintf(line, sizeof(line), "Blocks:      %lld x 512 bytes", (long long)st.st_blocks);
+    snprintf(line, sizeof(line), "Updated At:  %s", updated_buf);
     ss_send_line(s, line);
-    
-    // Send device info
-    #ifdef major
-    snprintf(line, sizeof(line), "Device:      %lld,%lld", (long long)major(st.st_dev), (long long)minor(st.st_dev));
-    #else
-    snprintf(line, sizeof(line), "Device:      %llu", (unsigned long long)st.st_dev);
-    #endif
-    ss_send_line(s, line);
-    
+
     ss_send_line(s, "DONE");
     return 0;
 }
@@ -245,31 +294,52 @@ static void* client_session(void *argp) {
 
     log_info("DEBUG_CLIENT", "session thread started");
     char line[2048];
-    int r = ss_recv_line(s, line, sizeof(line));
+    char user_name[128] = "";
+    for (;;) {
+        int r = ss_recv_line(s, line, sizeof(line));
+        if (r <= 0) { ss_net_close(s); return NULL; }
+        trim(line);
+        if (strncmp(line, "USER ", 5) == 0) {
+            snprintf(user_name, sizeof(user_name), "%s", line + 5);
+            if (ss_send_line(s, "OK") != 0) {
+                ss_net_close(s);
+                return NULL;
+            }
+            continue;
+        }
+        break;
+    }
+    if (!user_name[0]) snprintf(user_name, sizeof(user_name), "unknown");
     log_info("DEBUG_CLIENT", "received command line");
-    if (r <= 0) { ss_net_close(s); return NULL; }
-    trim(line);
 
     if (strncmp(line, "READ ", 5) == 0) {
         const char *fn = line + 5;
+        if (check_file_exists(storage_root, fn, s) != 0) { ss_net_close(s); return NULL; }
+        if (ensure_acl_permission(storage_root, fn, user_name, false, s) != 0) { ss_net_close(s); return NULL; }
         handle_read(s, storage_root, fn);
         ss_net_close(s);
         return NULL;
     }
     if (strncmp(line, "STREAM ", 7) == 0) {
         const char *fn = line + 7;
+        if (check_file_exists(storage_root, fn, s) != 0) { ss_net_close(s); return NULL; }
+        if (ensure_acl_permission(storage_root, fn, user_name, false, s) != 0) { ss_net_close(s); return NULL; }
         handle_stream(s, storage_root, fn);
         ss_net_close(s);
         return NULL;
     }
     if (strncmp(line, "UNDO ", 5) == 0) {
         const char *fn = line + 5;
+        if (check_file_exists(storage_root, fn, s) != 0) { ss_net_close(s); return NULL; }
+        if (ensure_acl_permission(storage_root, fn, user_name, true, s) != 0) { ss_net_close(s); return NULL; }
         handle_undo(s, storage_root, fn);
         ss_net_close(s);
         return NULL;
     }
     if (strncmp(line, "INFO ", 5) == 0) {
         const char *fn = line + 5;
+        if (check_file_exists(storage_root, fn, s) != 0) { ss_net_close(s); return NULL; }
+        if (ensure_acl_permission(storage_root, fn, user_name, false, s) != 0) { ss_net_close(s); return NULL; }
         handle_info(s, storage_root, fn);
         ss_net_close(s);
         return NULL;
@@ -283,6 +353,8 @@ static void* client_session(void *argp) {
             return NULL;
         }
         log_info("DEBUG_CLIENT", "WRITE parsing OK, loading file");
+        if (check_file_exists(storage_root, filename, s) != 0) { ss_net_close(s); return NULL; }
+        if (ensure_acl_permission(storage_root, filename, user_name, true, s) != 0) { ss_net_close(s); return NULL; }
         SSTextDoc doc; memset(&doc, 0, sizeof(doc));
         int tl = ss_text_load(storage_root, filename, &doc);
         log_info("DEBUG_CLIENT", "ss_text_load returned");
@@ -307,6 +379,13 @@ static void* client_session(void *argp) {
             return NULL;
         }
         if (sentence_no == doc.count) {
+            int last_idx = doc.count - 1;
+            if (last_idx < 0 || doc.sentences[last_idx].count == 0) {
+                ss_send_line(s, "ERROR: Sentence index out of range.");
+                ss_text_free(&doc);
+                ss_net_close(s);
+                return NULL;
+            }
             if (doc.count >= 2 && doc.sentences[doc.count - 1].delim == 0) {
                 ss_send_line(s, "ERROR: Sentence index out of range.");
                 ss_text_free(&doc);
@@ -395,14 +474,21 @@ static void* client_session(void *argp) {
                 return NULL;
             }
             int idx = -1; int pos = 0;
-            if (sscanf(line, "%d %n", &idx, &pos) >= 1 && idx >= 0) {
+            if (sscanf(line, "%d %n", &idx, &pos) >= 1) {
+                if (idx <= 0) {
+                    ss_lock_release_all(owner);
+                    ss_text_free(&doc);
+                    ss_send_line(s, "ERROR: Word index out of range.");
+                    ss_net_close(s);
+                    return NULL;
+                }
                 SSSentence *sen = &doc.sentences[sentence_no];
                 const char *content = line + pos;
                 while (*content == ' ') content++;
                 if (!content) content = "";
                 size_t content_len = strlen(content);
 
-                // Bounds: allow 0 .. count+1 (idx==count+1 means append at end)
+                // Bounds: allow 1 .. count+1 (idx==count+1 means append at end)
                 if (idx > sen->count + 1) {
                     ss_lock_release_all(owner);
                     ss_text_free(&doc);
@@ -412,12 +498,10 @@ static void* client_session(void *argp) {
                 }
 
                 // Compute insertion position (0-based) using BEFORE semantics with 1-based indices:
-                // idx==0 => insert at start (pos0=0)
                 // idx in [1..count] => insert before that word (pos0=idx-1)
                 // idx==count+1 => append at end (pos0=count)
                 int pos0 = 0;
-                if (idx == 0) pos0 = 0;
-                else if (idx <= sen->count) pos0 = idx - 1;
+                if (idx <= sen->count) pos0 = idx - 1;
                 else /* idx == sen->count + 1 */ pos0 = sen->count;
 
                 // Handle sentence delimiter in content: split at first . ! ?
