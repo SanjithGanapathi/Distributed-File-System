@@ -68,6 +68,10 @@ static void add_sentence(SSTextDoc *doc, SSSentence *s) {
     doc->count = n + 1;
 }
 
+static int is_single_punct_word(const char *w) {
+    return (w && w[0] != '\0' && w[1] == '\0' && (w[0] == '.' || w[0] == '!' || w[0] == '?'));
+}
+
 static void split_words(const char *str, SSSentence *out) {
     out->words = NULL; out->count = 0;
     const char *p = str;
@@ -83,6 +87,19 @@ static void split_words(const char *str, SSSentence *out) {
         char **nw = (char**)realloc(out->words, (out->count + 1) * sizeof(char*));
         if (!nw) { free(w); return; }
         out->words = nw; out->words[out->count++] = w;
+    }
+}
+
+void ss_text_trim_trailing_empty(SSTextDoc *doc) {
+    if (!doc || doc->count <= 0) return;
+    while (doc->count > 0) {
+        SSSentence *last = &doc->sentences[doc->count - 1];
+        if (last->count == 0 && last->delim == 0) {
+            free_sentence(last);
+            doc->count -= 1;
+        } else {
+            break;
+        }
     }
 }
 
@@ -429,27 +446,80 @@ void ss_text_free(SSTextDoc *doc) {
     doc->sentences = NULL; doc->count = 0;
 }
 
-int ss_text_to_string(SSTextDoc *doc, char **out, size_t *out_len) {
-    if (!doc || !out) return -1;
-    size_t total = 0;
-    for (int i = 0; i < doc->count; ++i) {
-        total += sentence_estimate(&doc->sentences[i]);
-        if (i + 1 < doc->count) total += 1;
-    }
+int ss_sentence_to_string(const SSSentence *sentence, char **out, size_t *out_len) {
+    if (!sentence || !out) return -1;
+    size_t total = sentence_estimate(sentence);
     char *buf = (char*)malloc(total + 1);
     if (!buf) return -1;
     size_t off = 0;
-    for (int i = 0; i < doc->count; ++i) {
-        SSSentence *s = &doc->sentences[i];
-        for (int w = 0; w < s->count; ++w) {
-            size_t L = strlen(s->words[w]);
-            memcpy(buf + off, s->words[w], L); off += L;
-            if (w + 1 < s->count) { buf[off++] = ' '; }
+    for (int w = 0; w < sentence->count; ++w) {
+        if (!sentence->words || !sentence->words[w]) { free(buf); return -1; }
+        size_t L = strlen(sentence->words[w]);
+        memcpy(buf + off, sentence->words[w], L);
+        off += L;
+        if (w + 1 < sentence->count) buf[off++] = ' ';
+    }
+    if (sentence->delim) {
+        if (!(off > 0 && buf[off - 1] == sentence->delim)) {
+            buf[off++] = sentence->delim;
         }
-        if (s->delim) buf[off++] = s->delim;
+    }
+    buf[off] = '\0';
+    if (out_len) *out_len = off;
+    *out = buf;
+    return 0;
+}
+
+int ss_text_to_string(SSTextDoc *doc, char **out, size_t *out_len) {
+    if (!doc || !out) return -1;
+    if (doc->count <= 0) {
+        char *empty = (char*)calloc(1, 1);
+        if (!empty) return -1;
+        if (out_len) *out_len = 0;
+        *out = empty;
+        return 0;
+    }
+
+    char **segments = (char**)calloc((size_t)doc->count, sizeof(char*));
+    size_t *seg_len = (size_t*)calloc((size_t)doc->count, sizeof(size_t));
+    if (!segments || !seg_len) {
+        free(segments);
+        free(seg_len);
+        return -1;
+    }
+
+    size_t total = 0;
+    for (int i = 0; i < doc->count; ++i) {
+        if (ss_sentence_to_string(&doc->sentences[i], &segments[i], &seg_len[i]) != 0) {
+            for (int j = 0; j <= i; ++j) free(segments[j]);
+            free(segments);
+            free(seg_len);
+            return -1;
+        }
+        total += seg_len[i];
+        if (i + 1 < doc->count) total += 1;
+    }
+
+    char *buf = (char*)malloc(total + 1);
+    if (!buf) {
+        for (int i = 0; i < doc->count; ++i) free(segments[i]);
+        free(segments);
+        free(seg_len);
+        return -1;
+    }
+
+    size_t off = 0;
+    for (int i = 0; i < doc->count; ++i) {
+        if (seg_len[i] > 0) {
+            memcpy(buf + off, segments[i], seg_len[i]);
+            off += seg_len[i];
+        }
+        free(segments[i]);
         if (i + 1 < doc->count) buf[off++] = ' ';
     }
     buf[off] = '\0';
+    free(segments);
+    free(seg_len);
     if (out_len) *out_len = off;
     *out = buf;
     return 0;

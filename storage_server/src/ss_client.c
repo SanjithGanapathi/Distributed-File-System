@@ -63,6 +63,32 @@ static int ensure_acl_permission(const char *root,
     return 0;
 }
 
+static int append_empty_sentence(SSTextDoc *doc) {
+    SSSentence ns; memset(&ns, 0, sizeof(ns));
+    SSSentence *arr = (SSSentence*)realloc(doc->sentences, sizeof(SSSentence) * (doc->count + 1));
+    if (!arr) return -1;
+    doc->sentences = arr;
+    doc->sentences[doc->count] = ns;
+    doc->count += 1;
+    return 0;
+}
+
+static int send_sentence_line(ss_sock_t s, const SSSentence *sen) {
+    char *line = NULL;
+    size_t len = 0;
+    if (ss_sentence_to_string(sen, &line, &len) != 0) {
+        ss_send_line(s, "ERROR: IO_ERROR");
+        return -1;
+    }
+    if (len == 0) {
+        (void)ss_send_line(s, "");
+    } else {
+        (void)ss_send_line(s, line);
+    }
+    free(line);
+    return 0;
+}
+
 static int handle_read(ss_sock_t s, const char *root, const char *filename) {
     SSTextDoc doc; memset(&doc, 0, sizeof(doc));
     int tl = ss_text_load(root, filename, &doc);
@@ -110,10 +136,12 @@ static int handle_stream(ss_sock_t s, const char *root, const char *filename) {
     if (ss_send_line(s, "OK") != 0) { ss_text_free(&doc); return -1; }
     for (int i = 0; i < doc.count; ++i) {
         SSSentence *sen = &doc.sentences[i];
-        for (int w = 0; w < sen->count; ++w) {
-            (void)ss_send_line(s, sen->words[w]);
-            usleep(100000);
+        if (send_sentence_line(s, sen) != 0) {
+            ss_text_free(&doc);
+            ss_net_close(s);
+            return -1;
         }
+        usleep(100000);
     }
     (void)ss_send_line(s, "DONE");
     ss_text_free(&doc);
@@ -378,17 +406,12 @@ static void* client_session(void *argp) {
                 ss_net_close(s);
                 return NULL;
             }
-            SSSentence ns; memset(&ns, 0, sizeof(ns));
-            SSSentence *arr = (SSSentence*)realloc(doc.sentences, sizeof(SSSentence) * (doc.count + 1));
-            if (!arr) {
+            if (append_empty_sentence(&doc) != 0) {
                 ss_send_line(s, "ERROR: NO_MEMORY");
                 ss_text_free(&doc);
                 ss_net_close(s);
                 return NULL;
             }
-            doc.sentences = arr;
-            doc.sentences[doc.count] = ns;
-            doc.count += 1;
         }
         uint64_t owner = alloc_owner_id();
         if (ss_lock_write_acquire(filename, sentence_no, owner, 5000) != 0) {
@@ -442,6 +465,7 @@ static void* client_session(void *argp) {
                     free(old);
                 }
                 log_info("DEBUG_CLIENT", "starting commit");
+                ss_text_trim_trailing_empty(&doc);
                 int cr = ss_text_commit(&doc, storage_root, filename);
                 {
                     char d[64]; snprintf(d, sizeof(d), "commit rc=%d", cr);
@@ -472,15 +496,10 @@ static void* client_session(void *argp) {
                 const char *content = line + pos;
                 while (*content == ' ') content++;
                 if (!content) content = "";
-                size_t content_len = strlen(content);
 
                 // Bounds: allow 1 .. count+1 (idx==count+1 means append at end)
                 if (idx > sen->count + 1) {
-                    ss_lock_release_all(owner);
-                    ss_text_free(&doc);
-                    ss_send_line(s, "ERROR: Word index out of range.");
-                    ss_net_close(s);
-                    return NULL;
+                    idx = sen->count + 1;
                 }
 
                 // Compute insertion position (0-based) using BEFORE semantics with 1-based indices:
@@ -490,67 +509,51 @@ static void* client_session(void *argp) {
                 if (idx <= sen->count) pos0 = idx - 1;
                 else /* idx == sen->count + 1 */ pos0 = sen->count;
 
-                // Handle sentence delimiter in content: split at first . ! ?
-                const char *pdelim = strpbrk(content, ".!?");
-                if (pdelim) {
-                    char delimc = *pdelim;
-                    // left part without trailing spaces
-                    const char *left = content;
-                    size_t left_len = (size_t)(pdelim - content);
-                    while (left_len > 0 && isspace((unsigned char)left[left_len-1])) left_len--;
+                int cur_sentence = sentence_no;
+                int insert_pos = pos0;
+                const char *cursor = content;
+                while (*cursor) {
+                    while (*cursor == ' ') cursor++;
+                    if (!*cursor) break;
 
-                    if (left_len > 0) {
-                        int ar = ss_text_apply_n(&doc, sentence_no, pos0, left, left_len);
+                    const char *pdelim = strpbrk(cursor, ".!?");
+                    const char *chunk_end = pdelim ? pdelim : cursor + strlen(cursor);
+                    size_t chunk_len = (size_t)(chunk_end - cursor);
+                    while (chunk_len > 0 && isspace((unsigned char)cursor[chunk_len - 1])) chunk_len--;
+
+                    if (chunk_len > 0) {
+                        int before = doc.sentences[cur_sentence].count;
+                        int ar = ss_text_apply_n(&doc, cur_sentence, insert_pos, cursor, chunk_len);
                         if (ar != 0) {
                             ss_lock_release_all(owner);
                             ss_text_free(&doc);
                             ss_net_close(s);
                             return NULL;
                         }
-                        // update local pointer after possible reallocation
-                        sen = &doc.sentences[sentence_no];
+                        SSSentence *cs = &doc.sentences[cur_sentence];
+                        int after = cs->count;
+                        insert_pos += (after - before);
                     }
-                    // set delimiter on current sentence
-                    sen->delim = delimc;
 
-                    // prepare right part (trim leading spaces)
-                    const char *right = pdelim + 1;
-                    while (*right == ' ') right++;
-                    size_t right_len = strlen(right);
-                    if (right_len > 0) {
-                        // ensure next sentence exists
-                        if (sentence_no + 1 == doc.count) {
-                            SSSentence ns; memset(&ns, 0, sizeof(ns));
-                            SSSentence *arr = (SSSentence*)realloc(doc.sentences, sizeof(SSSentence) * (doc.count + 1));
-                            if (!arr) {
-                                ss_lock_release_all(owner);
-                                ss_text_free(&doc);
-                                ss_send_line(s, "ERROR: NO_MEMORY");
-                                ss_net_close(s);
-                                return NULL;
-                            }
-                            doc.sentences = arr;
-                            doc.sentences[doc.count] = ns;
-                            doc.count += 1;
-                        }
-                        // insert at beginning of the next sentence
-                        int ar2 = ss_text_apply_n(&doc, sentence_no + 1, 0, right, right_len);
-                        if (ar2 != 0) {
+                    if (!pdelim) break;
+
+                    SSSentence *cs = &doc.sentences[cur_sentence];
+                    cs->delim = *pdelim;
+
+                    if (cur_sentence + 1 == doc.count) {
+                        if (append_empty_sentence(&doc) != 0) {
                             ss_lock_release_all(owner);
                             ss_text_free(&doc);
+                            ss_send_line(s, "ERROR: NO_MEMORY");
                             ss_net_close(s);
                             return NULL;
                         }
                     }
-                } else {
-                    int ar = ss_text_apply_n(&doc, sentence_no, pos0, content, content_len);
-                    if (ar != 0) {
-                        ss_lock_release_all(owner);
-                        ss_text_free(&doc);
-                        ss_net_close(s);
-                        return NULL;
-                    }
+                    cur_sentence += 1;
+                    insert_pos = 0;
+                    cursor = pdelim + 1;
                 }
+                if (strcmp(line, "")) { /* avoid logging blank */ }
             }
         }
     }

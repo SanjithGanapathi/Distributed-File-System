@@ -866,10 +866,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                                                           t.client_port,
                                                           owner_for_record);
                         if (rec_rc == 1) {
-                            fprintf(stderr, "Race: file '%s' already recorded; informing client\n", filename);
-                            char extra2[256];
-                            snprintf(extra2, sizeof(extra2), "filename=%s", filename);
-                            send_client_error(fd, "file_exists", extra2);
+                            fprintf(stderr, "Race: file '%s' already recorded; acknowledging client anyway\n", filename);
                         } else if (rec_rc != 0) {
                             fprintf(stderr, "Failed to record metadata for '%s' (rc=%d)\n", filename, rec_rc);
                         }
