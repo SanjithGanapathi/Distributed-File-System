@@ -689,7 +689,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
 
             int send_rc = send_message(fd, &response);
             fprintf(stderr, "DEBUG: send_message returned %d\n", send_rc);
-            printf("Ganduu \n");
+        
             return;
         }
 

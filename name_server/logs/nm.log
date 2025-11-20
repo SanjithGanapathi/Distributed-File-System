@@ -539,3 +539,588 @@
 2025-11-20 13:35:59.113 [NM][pid=23476] INFO CLIENT_REGISTER user_added username=Mogger
 2025-11-20 13:36:10.416 [NM][pid=23476] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=40 payload='cmd=CREATE;filename=nags.txt;user=Mogger'
 2025-11-20 13:36:10.416 [NM][pid=23476] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=37 payload='status=fail;reason=no_storage_servers'
+2025-11-20 16:01:39.468 [NM][pid=9539] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=15 payload='username=Mukund'
+2025-11-20 16:01:39.469 [NM][pid=9539] INFO CLIENT_REGISTER username=Mukund ip=10.42.0.1 port=39854
+2025-11-20 16:01:39.469 [NM][pid=9539] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=25 payload='status=ok;username=Mukund'
+2025-11-20 16:01:39.469 [NM][pid=9539] INFO CLIENT_REGISTER user_added username=Mukund
+2025-11-20 16:02:23.070 [NM][pid=9539] INFO SS_REQUEST in type=REGISTER sender=SS target=NM len=130 payload='nm_port=7006;client_port=7007;files=7;f0=new.txt.meta;f1=open.txt.meta;f2=new.txt;f3=open.txt;f4=.gitkeep;f5=test1.txt;f6=.gitkeep'
+2025-11-20 16:02:23.070 [NM][pid=9539] INFO SS_REGISTER ip=10.42.0.161 nm_port=7006 client_port=7007 files_listed=7
+2025-11-20 16:02:23.070 [NM][pid=9539] INFO SS_REQUEST out type=ACK sender=NM target=SS len=9 payload='status=ok'
+2025-11-20 16:02:38.190 [NM][pid=9539] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=CREATE;filename=file10.txt;user=Mukund'
+2025-11-20 16:02:38.398 [NM][pid=9539] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=42 payload='cmd=CREATE;filename=file10.txt;user=Mukund'
+2025-11-20 16:02:38.426 [NM][pid=9539] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:02:38.427 [NM][pid=9539] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:02:44.192 [NM][pid=9539] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=52 payload='cmd=WRITE;filename=file10.txt;sentence=0;user=Mukund'
+2025-11-20 16:02:44.192 [NM][pid=9539] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:03:28.733 [NM][pid=9539] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=40 payload='cmd=READ;filename=file10.txt;user=Mukund'
+2025-11-20 16:03:28.733 [NM][pid=9539] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:03:44.410 [NM][pid=9539] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=40 payload='cmd=EXEC;filename=file10.txt;user=Mukund'
+2025-11-20 16:03:44.534 [NM][pid=9539] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=53 payload='/tmp/nm_exec_KpcWth: line 1: Hello: command not found'
+2025-11-20 16:03:44.535 [NM][pid=9539] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=EXEC_STOP'
+2025-11-20 16:04:07.544 [NM][pid=9539] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=17 payload='username=RAMnigga'
+2025-11-20 16:04:07.544 [NM][pid=9539] INFO CLIENT_REGISTER username=RAMnigga ip=10.42.0.1 port=47294
+2025-11-20 16:04:07.544 [NM][pid=9539] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=27 payload='status=ok;username=RAMnigga'
+2025-11-20 16:04:07.544 [NM][pid=9539] INFO CLIENT_REGISTER user_added username=RAMnigga
+2025-11-20 16:04:12.100 [NM][pid=9539] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=READ;filename=file10.txt;user=RAMnigga'
+2025-11-20 16:04:12.100 [NM][pid=9539] ERROR ERROR acl_check file=file10.txt user=RAMnigga required=1 have=0 allowed=0
+2025-11-20 16:04:12.100 [NM][pid=9539] ERROR ERROR permission_denied op=READ;filename=file10.txt;user=RAMnigga
+2025-11-20 16:04:12.100 [NM][pid=9539] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=78 payload='status=fail;reason=permission_denied;op=READ;filename=file10.txt;user=RAMnigga'
+2025-11-20 16:04:45.629 [NM][pid=9539] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=68 payload='cmd=ADDACCESS;filename=file10.txt;target=RAMnigga;perm=R;user=Mukund'
+2025-11-20 16:04:45.629 [NM][pid=9539] INFO CLIENT_REQUEST acl_store file=file10.txt user=RAMnigga perm=1
+2025-11-20 16:04:45.630 [NM][pid=9539] INFO CLIENT_RESPONSE acl ok op=ADDACCESS file=file10.txt user=RAMnigga actor=Mukund
+2025-11-20 16:04:45.630 [NM][pid=9539] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=56 payload='status=ok;op=ADDACCESS;filename=file10.txt;user=RAMnigga'
+2025-11-20 16:04:51.878 [NM][pid=9539] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=READ;filename=file10.txt;user=RAMnigga'
+2025-11-20 16:04:51.878 [NM][pid=9539] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:05:42.730 [NM][pid=9733] INFO SS_REQUEST in type=REGISTER sender=SS target=NM len=163 payload='nm_port=7006;client_port=7007;files=9;f0=file10.txt.meta;f1=new.txt.meta;f2=open.txt.meta;f3=file10.txt;f4=new.txt;f5=open.txt;f6=.gitkeep;f7=test1.txt;f8=.gitkeep'
+2025-11-20 16:05:42.730 [NM][pid=9733] INFO SS_REGISTER ip=10.42.0.161 nm_port=7006 client_port=7007 files_listed=9
+2025-11-20 16:05:42.730 [NM][pid=9733] INFO SS_REQUEST out type=ACK sender=NM target=SS len=9 payload='status=ok'
+2025-11-20 16:06:07.148 [NM][pid=9733] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=17 payload='username=RAMnigga'
+2025-11-20 16:06:07.149 [NM][pid=9733] INFO CLIENT_REGISTER username=RAMnigga ip=10.42.0.1 port=52038
+2025-11-20 16:06:07.149 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=27 payload='status=ok;username=RAMnigga'
+2025-11-20 16:06:07.149 [NM][pid=9733] INFO CLIENT_REGISTER user_added username=RAMnigga
+2025-11-20 16:06:11.475 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=READ;filename=file10.txt;user=RAMnigga'
+2025-11-20 16:06:11.475 [NM][pid=9733] ERROR ERROR acl_check file=file10.txt user=RAMnigga required=1 have=0 allowed=0
+2025-11-20 16:06:11.475 [NM][pid=9733] ERROR ERROR permission_denied op=READ;filename=file10.txt;user=RAMnigga
+2025-11-20 16:06:11.475 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=78 payload='status=fail;reason=permission_denied;op=READ;filename=file10.txt;user=RAMnigga'
+2025-11-20 16:06:26.244 [NM][pid=9733] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=15 payload='username=Mukund'
+2025-11-20 16:06:26.244 [NM][pid=9733] INFO CLIENT_REGISTER username=Mukund ip=10.42.0.1 port=33282
+2025-11-20 16:06:26.244 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=25 payload='status=ok;username=Mukund'
+2025-11-20 16:06:26.244 [NM][pid=9733] INFO CLIENT_REGISTER user_added username=Mukund
+2025-11-20 16:06:30.393 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=40 payload='cmd=READ;filename=file10.txt;user=Mukund'
+2025-11-20 16:06:30.393 [NM][pid=9733] ERROR ERROR acl_check file=file10.txt user=Mukund required=1 have=0 allowed=0
+2025-11-20 16:06:30.393 [NM][pid=9733] ERROR ERROR permission_denied op=READ;filename=file10.txt;user=Mukund
+2025-11-20 16:06:30.393 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=76 payload='status=fail;reason=permission_denied;op=READ;filename=file10.txt;user=Mukund'
+2025-11-20 16:07:15.202 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=CREATE;filename=gay.txt;user=Mukund'
+2025-11-20 16:07:15.210 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=39 payload='cmd=CREATE;filename=gay.txt;user=Mukund'
+2025-11-20 16:07:15.427 [NM][pid=9733] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:07:15.427 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:07:20.745 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=37 payload='cmd=INFO;filename=gay.txt;user=Mukund'
+2025-11-20 16:07:20.812 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=25 payload='cmd=INFO;filename=gay.txt'
+2025-11-20 16:07:20.820 [NM][pid=9733] INFO SS_RESPONSE in type=ERROR sender=SS target=NM len=16 payload='UNKNOWN_CMD:INFO'
+2025-11-20 16:07:20.820 [NM][pid=9733] ERROR ERROR storage error from 10.42.0.161:7006 'UNKNOWN_CMD:INFO'
+2025-11-20 16:07:20.820 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=49 payload='status=fail;reason=storage_error;UNKNOWN_CMD:INFO'
+2025-11-20 16:07:20.820 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=37 payload='cmd=READ;filename=gay.txt;user=Mukund'
+2025-11-20 16:07:20.820 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:10:52.328 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=49 payload='cmd=WRITE;filename=gay.txt;sentence=0;user=Mukund'
+2025-11-20 16:10:52.328 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:11:55.518 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=49 payload='cmd=WRITE;filename=gay.txt;sentence=1;user=Mukund'
+2025-11-20 16:11:55.518 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:11:59.052 [NM][pid=9733] INFO SS_REQUEST in type=REGISTER sender=SS target=NM len=192 payload='nm_port=7006;client_port=7007;files=11;f0=file10.txt.meta;f1=gay.txt.meta;f2=new.txt.meta;f3=open.txt.meta;f4=file10.txt;f5=gay.txt;f6=new.txt;f7=open.txt;f8=.gitkeep;f9=test1.txt;f10=.gitkeep'
+2025-11-20 16:11:59.052 [NM][pid=9733] INFO SS_REGISTER ip=10.42.0.161 nm_port=7006 client_port=7007 files_listed=11
+2025-11-20 16:11:59.052 [NM][pid=9733] INFO SS_REQUEST out type=ACK sender=NM target=SS len=9 payload='status=ok'
+2025-11-20 16:12:07.011 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=49 payload='cmd=WRITE;filename=gay.txt;sentence=0;user=Mukund'
+2025-11-20 16:12:07.011 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:12:26.874 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=37 payload='cmd=READ;filename=gay.txt;user=Mukund'
+2025-11-20 16:12:26.874 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:12:30.201 [NM][pid=9733] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=12 payload='username=sai'
+2025-11-20 16:12:30.201 [NM][pid=9733] INFO CLIENT_REGISTER username=sai ip=10.42.0.161 port=46864
+2025-11-20 16:12:30.201 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=22 payload='status=ok;username=sai'
+2025-11-20 16:12:30.201 [NM][pid=9733] INFO CLIENT_REGISTER user_added username=sai
+2025-11-20 16:12:32.195 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=49 payload='cmd=WRITE;filename=gay.txt;sentence=0;user=Mukund'
+2025-11-20 16:12:32.195 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:12:35.775 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=8 payload='cmd=VIEW'
+2025-11-20 16:12:35.775 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=VIEW_STOP'
+2025-11-20 16:12:37.844 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=18 payload='cmd=VIEW;flags=a,l'
+2025-11-20 16:12:37.848 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=78 payload='cmd=VIEW_INFO;count=5;files=new.txt.meta,gay.txt,test1.txt,file10.txt,open.txt'
+2025-11-20 16:12:37.891 [NM][pid=9733] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=312 payload='cmd=VIEW_INFO;count=5;items=filename=new.txt.meta,words=0,chars=0,last_access=0|filename=gay.txt,words=4,chars=20,last_access=1763635344|filename=test1.txt,words=0,chars=0,last_access=1763626349|filename=file10.txt,words=4,chars=19,last_access=1763634803|filename=open.txt,words=2,chars=10,last_access=1763634391'
+2025-11-20 16:12:37.891 [NM][pid=9733] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:12:37.891 [NM][pid=9733] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:12:37.891 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=358 payload='cmd=VIEW;mode=long;count=0;items=filename=new.txt.meta,words=0,chars=0,last_access=0,owner=|filename=gay.txt,words=4,chars=20,last_access=1763635344,owner=Mukund|filename=test1.txt,words=0,chars=0,last_access=1763626349,owner=|filename=file10.txt,words=4,chars=19,last_access=1763634803,owner=|filename=open.txt,words=2,chars=10,last_access=1763634391,owner='
+2025-11-20 16:12:37.895 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=87 payload='cmd=VIEW_INFO;count=5;files=gay.txt.meta,file10.txt.meta,open.txt.meta,.gitkeep,new.txt'
+2025-11-20 16:12:37.908 [NM][pid=9733] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=291 payload='cmd=VIEW_INFO;count=5;items=filename=gay.txt.meta,words=0,chars=0,last_access=0|filename=file10.txt.meta,words=0,chars=0,last_access=0|filename=open.txt.meta,words=0,chars=0,last_access=0|filename=.gitkeep,words=0,chars=0,last_access=0|filename=new.txt,words=0,chars=0,last_access=1763634191'
+2025-11-20 16:12:37.908 [NM][pid=9733] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:12:37.908 [NM][pid=9733] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:12:37.908 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=331 payload='cmd=VIEW;mode=long;count=0;items=filename=gay.txt.meta,words=0,chars=0,last_access=0,owner=|filename=file10.txt.meta,words=0,chars=0,last_access=0,owner=|filename=open.txt.meta,words=0,chars=0,last_access=0,owner=|filename=.gitkeep,words=0,chars=0,last_access=0,owner=|filename=new.txt,words=0,chars=0,last_access=1763634191,owner='
+2025-11-20 16:12:37.908 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=VIEW_STOP'
+2025-11-20 16:12:45.284 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=38 payload='cmd=CREATE;filename=test2.txt;user=sai'
+2025-11-20 16:12:45.287 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=38 payload='cmd=CREATE;filename=test2.txt;user=sai'
+2025-11-20 16:12:45.337 [NM][pid=9733] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:12:45.337 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:12:50.164 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=48 payload='cmd=WRITE;filename=test2.txt;sentence=0;user=sai'
+2025-11-20 16:12:50.164 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:12:51.655 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=37 payload='cmd=READ;filename=gay.txt;user=Mukund'
+2025-11-20 16:12:51.655 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:13:05.888 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=36 payload='cmd=READ;filename=test2.txt;user=sai'
+2025-11-20 16:13:05.888 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:13:13.319 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=48 payload='cmd=WRITE;filename=test2.txt;sentence=0;user=sai'
+2025-11-20 16:13:13.319 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:13:21.329 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=65 payload='cmd=ADDACCESS;filename=gay.txt;target=RAMnigga;perm=R;user=Mukund'
+2025-11-20 16:13:21.329 [NM][pid=9733] INFO CLIENT_REQUEST acl_store file=gay.txt user=RAMnigga perm=1
+2025-11-20 16:13:21.329 [NM][pid=9733] INFO CLIENT_RESPONSE acl ok op=ADDACCESS file=gay.txt user=RAMnigga actor=Mukund
+2025-11-20 16:13:21.329 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=53 payload='status=ok;op=ADDACCESS;filename=gay.txt;user=RAMnigga'
+2025-11-20 16:13:22.796 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=36 payload='cmd=READ;filename=test2.txt;user=sai'
+2025-11-20 16:13:22.796 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:13:25.259 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=gay.txt;user=RAMnigga'
+2025-11-20 16:13:25.260 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:13:32.866 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=58 payload='cmd=REMACCESS;filename=gay.txt;target=RAMnigga;user=Mukund'
+2025-11-20 16:13:32.866 [NM][pid=9733] INFO CLIENT_REQUEST acl_store file=gay.txt user=RAMnigga perm=0
+2025-11-20 16:13:32.866 [NM][pid=9733] INFO CLIENT_RESPONSE acl ok op=REMACCESS file=gay.txt user=RAMnigga actor=Mukund
+2025-11-20 16:13:32.866 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=53 payload='status=ok;op=REMACCESS;filename=gay.txt;user=RAMnigga'
+2025-11-20 16:13:36.314 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=48 payload='cmd=WRITE;filename=test2.txt;sentence=1;user=sai'
+2025-11-20 16:13:36.314 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:13:37.312 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=gay.txt;user=RAMnigga'
+2025-11-20 16:13:37.312 [NM][pid=9733] ERROR ERROR acl_check file=gay.txt user=RAMnigga required=1 have=0 allowed=0
+2025-11-20 16:13:37.312 [NM][pid=9733] ERROR ERROR permission_denied op=READ;filename=gay.txt;user=RAMnigga
+2025-11-20 16:13:37.312 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=75 payload='status=fail;reason=permission_denied;op=READ;filename=gay.txt;user=RAMnigga'
+2025-11-20 16:13:53.293 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=48 payload='cmd=WRITE;filename=test2.txt;sentence=2;user=sai'
+2025-11-20 16:13:53.293 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:14:03.456 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=48 payload='cmd=WRITE;filename=test2.txt;sentence=1;user=sai'
+2025-11-20 16:14:03.456 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:14:07.158 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=65 payload='cmd=ADDACCESS;filename=gay.txt;target=RAMnigga;perm=W;user=Mukund'
+2025-11-20 16:14:07.158 [NM][pid=9733] INFO CLIENT_REQUEST acl_store file=gay.txt user=RAMnigga perm=2
+2025-11-20 16:14:07.158 [NM][pid=9733] INFO CLIENT_RESPONSE acl ok op=ADDACCESS file=gay.txt user=RAMnigga actor=Mukund
+2025-11-20 16:14:07.158 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=53 payload='status=ok;op=ADDACCESS;filename=gay.txt;user=RAMnigga'
+2025-11-20 16:14:12.237 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=gay.txt;user=RAMnigga'
+2025-11-20 16:14:12.237 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:14:12.353 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=36 payload='cmd=READ;filename=test2.txt;user=sai'
+2025-11-20 16:14:12.353 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:14:21.120 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=51 payload='cmd=WRITE;filename=gay.txt;sentence=0;user=RAMnigga'
+2025-11-20 16:14:21.121 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:14:21.425 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=36 payload='cmd=INFO;filename=test2.txt;user=sai'
+2025-11-20 16:14:21.430 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=27 payload='cmd=INFO;filename=test2.txt'
+2025-11-20 16:14:21.437 [NM][pid=9733] INFO SS_RESPONSE in type=ERROR sender=SS target=NM len=16 payload='UNKNOWN_CMD:INFO'
+2025-11-20 16:14:21.438 [NM][pid=9733] ERROR ERROR storage error from 10.42.0.161:7006 'UNKNOWN_CMD:INFO'
+2025-11-20 16:14:21.438 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=49 payload='status=fail;reason=storage_error;UNKNOWN_CMD:INFO'
+2025-11-20 16:14:21.441 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=36 payload='cmd=READ;filename=test2.txt;user=sai'
+2025-11-20 16:14:21.441 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:14:33.291 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=37 payload='cmd=READ;filename=gay.txt;user=Mukund'
+2025-11-20 16:14:33.291 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:14:45.772 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=INFO;filename=gay.txt;user=RAMnigga'
+2025-11-20 16:14:45.841 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=25 payload='cmd=INFO;filename=gay.txt'
+2025-11-20 16:14:45.851 [NM][pid=9733] INFO SS_RESPONSE in type=ERROR sender=SS target=NM len=16 payload='UNKNOWN_CMD:INFO'
+2025-11-20 16:14:45.851 [NM][pid=9733] ERROR ERROR storage error from 10.42.0.161:7006 'UNKNOWN_CMD:INFO'
+2025-11-20 16:14:45.851 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=49 payload='status=fail;reason=storage_error;UNKNOWN_CMD:INFO'
+2025-11-20 16:14:45.851 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=gay.txt;user=RAMnigga'
+2025-11-20 16:14:45.851 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:16:09.545 [NM][pid=9733] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=12 payload='username=sai'
+2025-11-20 16:16:09.545 [NM][pid=9733] INFO CLIENT_REGISTER username=sai ip=10.42.0.161 port=47350
+2025-11-20 16:16:09.545 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=22 payload='status=ok;username=sai'
+2025-11-20 16:16:11.452 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=8 payload='cmd=VIEW'
+2025-11-20 16:16:11.452 [NM][pid=9733] INFO CLIENT_RESPONSE VIEW list chunk count=1
+2025-11-20 16:16:11.452 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=42 payload='cmd=VIEW;mode=list;count=1;files=test2.txt'
+2025-11-20 16:16:11.452 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=VIEW_STOP'
+2025-11-20 16:16:29.664 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=38 payload='cmd=CREATE;filename=test3.txt;user=sai'
+2025-11-20 16:16:29.671 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=38 payload='cmd=CREATE;filename=test3.txt;user=sai'
+2025-11-20 16:16:29.708 [NM][pid=9733] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:16:29.708 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:16:36.973 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=48 payload='cmd=WRITE;filename=test3.txt;sentence=0;user=sai'
+2025-11-20 16:16:36.973 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:17:03.935 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=36 payload='cmd=READ;filename=test3.txt;user=sai'
+2025-11-20 16:17:03.935 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:17:08.601 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=36 payload='cmd=EXEC;filename=test3.txt;user=sai'
+2025-11-20 16:17:08.628 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=5 payload='Hello'
+2025-11-20 16:17:08.629 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=4 payload='data'
+2025-11-20 16:17:08.629 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=7 payload='include'
+2025-11-20 16:17:08.629 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=4 payload='logs'
+2025-11-20 16:17:08.629 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=8 payload='Makefile'
+2025-11-20 16:17:08.629 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=9 payload='nm_server'
+2025-11-20 16:17:08.629 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=11 payload='pending.txt'
+2025-11-20 16:17:08.629 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=3 payload='src'
+2025-11-20 16:17:08.629 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=EXEC_STOP'
+2025-11-20 16:17:36.352 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=38 payload='cmd=CREATE;filename=test4.txt;user=sai'
+2025-11-20 16:17:36.356 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=38 payload='cmd=CREATE;filename=test4.txt;user=sai'
+2025-11-20 16:17:36.401 [NM][pid=9733] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:17:36.401 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:17:45.160 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=48 payload='cmd=WRITE;filename=test4.txt;sentence=0;user=sai'
+2025-11-20 16:17:45.161 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:18:08.193 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=62 payload='cmd=ADDACCESS;filename=test4.txt;target=Mukund;perm=W;user=sai'
+2025-11-20 16:18:08.193 [NM][pid=9733] INFO CLIENT_REQUEST acl_store file=test4.txt user=Mukund perm=2
+2025-11-20 16:18:08.193 [NM][pid=9733] INFO CLIENT_RESPONSE acl ok op=ADDACCESS file=test4.txt user=Mukund actor=sai
+2025-11-20 16:18:08.193 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=53 payload='status=ok;op=ADDACCESS;filename=test4.txt;user=Mukund'
+2025-11-20 16:18:23.797 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=test4.txt;user=Mukund'
+2025-11-20 16:18:23.797 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:18:36.974 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=UNDO;filename=test4.txt;user=Mukund'
+2025-11-20 16:18:36.974 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=UNDO;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:18:40.828 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=test4.txt;user=Mukund'
+2025-11-20 16:18:40.829 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:18:47.270 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=test4.txt;user=Mukund'
+2025-11-20 16:18:47.270 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:19:24.995 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=test4.txt;user=Mukund'
+2025-11-20 16:19:24.995 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:19:46.775 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=55 payload='cmd=REMACCESS;filename=test4.txt;target=Mukund;user=sai'
+2025-11-20 16:19:46.775 [NM][pid=9733] INFO CLIENT_REQUEST acl_store file=test4.txt user=Mukund perm=0
+2025-11-20 16:19:46.775 [NM][pid=9733] INFO CLIENT_RESPONSE acl ok op=REMACCESS file=test4.txt user=Mukund actor=sai
+2025-11-20 16:19:46.775 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=53 payload='status=ok;op=REMACCESS;filename=test4.txt;user=Mukund'
+2025-11-20 16:19:54.219 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=test4.txt;user=Mukund'
+2025-11-20 16:19:54.219 [NM][pid=9733] ERROR ERROR acl_check file=test4.txt user=Mukund required=1 have=0 allowed=0
+2025-11-20 16:19:54.219 [NM][pid=9733] ERROR ERROR permission_denied op=READ;filename=test4.txt;user=Mukund
+2025-11-20 16:19:54.219 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=75 payload='status=fail;reason=permission_denied;op=READ;filename=test4.txt;user=Mukund'
+2025-11-20 16:20:05.644 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=17 payload='cmd=LIST;user=sai'
+2025-11-20 16:20:05.644 [NM][pid=9733] INFO CLIENT_RESPONSE LIST count=3
+2025-11-20 16:20:05.644 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=42 payload='cmd=LIST;users=RAMnigga,Mukund,sai;count=3'
+2025-11-20 16:20:07.389 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=20 payload='cmd=LIST;user=Mukund'
+2025-11-20 16:20:07.389 [NM][pid=9733] INFO CLIENT_RESPONSE LIST count=3
+2025-11-20 16:20:07.389 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=42 payload='cmd=LIST;users=RAMnigga,Mukund,sai;count=3'
+2025-11-20 16:20:26.672 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=41 payload='cmd=CREATE;filename=tester.sh;user=Mukund'
+2025-11-20 16:20:26.735 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=41 payload='cmd=CREATE;filename=tester.sh;user=Mukund'
+2025-11-20 16:20:26.793 [NM][pid=9733] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:20:26.793 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:20:34.965 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=51 payload='cmd=WRITE;filename=tester.sh;sentence=0;user=Mukund'
+2025-11-20 16:20:34.965 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:21:47.988 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=EXEC;filename=tester.sh;user=Mukund'
+2025-11-20 16:21:48.067 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=9 payload='total 120'
+2025-11-20 16:21:48.067 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=50 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov  4 22:53 data'
+2025-11-20 16:21:48.067 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=53 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov 20 12:45 include'
+2025-11-20 16:21:48.067 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=50 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov 19 15:51 logs'
+2025-11-20 16:21:48.067 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=54 payload='-rw-r--r-- 1 Mukund Mukund   878 Nov 20 02:01 Makefile'
+2025-11-20 16:21:48.067 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=55 payload='-rwxr-xr-x 1 Mukund Mukund 94560 Nov 20 16:05 nm_server'
+2025-11-20 16:21:48.067 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=57 payload='-rw-r--r-- 1 Mukund Mukund   468 Nov 19 13:40 pending.txt'
+2025-11-20 16:21:48.067 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=49 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov 20 12:45 src'
+2025-11-20 16:21:48.068 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=51 payload='ls: cannot access 'echo': No such file or directory'
+2025-11-20 16:21:48.068 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=49 payload='ls: cannot access 'hi': No such file or directory'
+2025-11-20 16:21:48.068 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=EXEC_STOP'
+2025-11-20 16:22:06.980 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=tester.sh;user=Mukund'
+2025-11-20 16:22:06.980 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:22:37.054 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=51 payload='cmd=WRITE;filename=tester.sh;sentence=0;user=Mukund'
+2025-11-20 16:22:37.054 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:22:58.859 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=tester.sh;user=Mukund'
+2025-11-20 16:22:58.859 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:23:10.065 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=UNDO;filename=tester.sh;user=Mukund'
+2025-11-20 16:23:10.065 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=UNDO;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:23:15.668 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=51 payload='cmd=WRITE;filename=tester.sh;sentence=0;user=Mukund'
+2025-11-20 16:23:15.668 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:23:27.174 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=tester.sh;user=Mukund'
+2025-11-20 16:23:27.174 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:23:31.989 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=EXEC;filename=tester.sh;user=Mukund'
+2025-11-20 16:23:32.014 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=9 payload='total 120'
+2025-11-20 16:23:32.014 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=50 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov  4 22:53 data'
+2025-11-20 16:23:32.014 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=53 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov 20 12:45 include'
+2025-11-20 16:23:32.014 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=50 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov 19 15:51 logs'
+2025-11-20 16:23:32.014 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=54 payload='-rw-r--r-- 1 Mukund Mukund   878 Nov 20 02:01 Makefile'
+2025-11-20 16:23:32.014 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=55 payload='-rwxr-xr-x 1 Mukund Mukund 94560 Nov 20 16:05 nm_server'
+2025-11-20 16:23:32.014 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=57 payload='-rw-r--r-- 1 Mukund Mukund   468 Nov 19 13:40 pending.txt'
+2025-11-20 16:23:32.014 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=49 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov 20 12:45 src'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=9 payload='total 128'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=47 payload='drwxr-xr-x 6 Mukund Mukund  4096 Nov 20 16:05 .'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=48 payload='drwxr-xr-x 9 Mukund Mukund  4096 Nov 18 17:02 ..'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=50 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov  4 22:53 data'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=53 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov 20 12:45 include'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=50 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov 19 15:51 logs'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=54 payload='-rw-r--r-- 1 Mukund Mukund   878 Nov 20 02:01 Makefile'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=55 payload='-rwxr-xr-x 1 Mukund Mukund 94560 Nov 20 16:05 nm_server'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=57 payload='-rw-r--r-- 1 Mukund Mukund   468 Nov 19 13:40 pending.txt'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=49 payload='drwxr-xr-x 2 Mukund Mukund  4096 Nov 20 12:45 src'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=2 payload='hi'
+2025-11-20 16:23:32.017 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=EXEC_STOP'
+2025-11-20 16:24:11.347 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=18 payload='cmd=VIEW;flags=a,l'
+2025-11-20 16:24:11.350 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=76 payload='cmd=VIEW_INFO;count=5;files=test1.txt,tester.sh,open.txt,test2.txt,test3.txt'
+2025-11-20 16:24:11.382 [NM][pid=9733] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=320 payload='cmd=VIEW_INFO;count=5;items=filename=test1.txt,words=0,chars=0,last_access=1763626349|filename=tester.sh,words=8,chars=27,last_access=1763636004|filename=open.txt,words=2,chars=10,last_access=1763634391|filename=test2.txt,words=4,chars=23,last_access=1763635450|filename=test3.txt,words=4,chars=18,last_access=1763635621'
+2025-11-20 16:24:11.382 [NM][pid=9733] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:24:11.382 [NM][pid=9733] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:24:11.382 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=372 payload='cmd=VIEW;mode=long;count=0;items=filename=test1.txt,words=0,chars=0,last_access=1763626349,owner=|filename=tester.sh,words=8,chars=27,last_access=1763636004,owner=Mukund|filename=open.txt,words=2,chars=10,last_access=1763634391,owner=|filename=test2.txt,words=4,chars=23,last_access=1763635450,owner=sai|filename=test3.txt,words=4,chars=18,last_access=1763635621,owner=sai'
+2025-11-20 16:24:11.387 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=90 payload='cmd=VIEW_INFO;count=5;files=test4.txt,file10.txt.meta,gay.txt.meta,new.txt.meta,file10.txt'
+2025-11-20 16:24:11.418 [NM][pid=9733] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=304 payload='cmd=VIEW_INFO;count=5;items=filename=test4.txt,words=0,chars=0,last_access=1763635717|filename=file10.txt.meta,words=0,chars=0,last_access=0|filename=gay.txt.meta,words=0,chars=0,last_access=0|filename=new.txt.meta,words=0,chars=0,last_access=0|filename=file10.txt,words=4,chars=19,last_access=1763634803'
+2025-11-20 16:24:11.418 [NM][pid=9733] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:24:11.418 [NM][pid=9733] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:24:11.418 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=347 payload='cmd=VIEW;mode=long;count=0;items=filename=test4.txt,words=0,chars=0,last_access=1763635717,owner=sai|filename=file10.txt.meta,words=0,chars=0,last_access=0,owner=|filename=gay.txt.meta,words=0,chars=0,last_access=0,owner=|filename=new.txt.meta,words=0,chars=0,last_access=0,owner=|filename=file10.txt,words=4,chars=19,last_access=1763634803,owner='
+2025-11-20 16:24:11.420 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=66 payload='cmd=VIEW_INFO;count=4;files=gay.txt,open.txt.meta,.gitkeep,new.txt'
+2025-11-20 16:24:11.454 [NM][pid=9733] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=241 payload='cmd=VIEW_INFO;count=4;items=filename=gay.txt,words=9,chars=45,last_access=1763635469|filename=open.txt.meta,words=0,chars=0,last_access=0|filename=.gitkeep,words=0,chars=0,last_access=0|filename=new.txt,words=0,chars=0,last_access=1763634191'
+2025-11-20 16:24:11.454 [NM][pid=9733] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:24:11.454 [NM][pid=9733] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:24:11.454 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=280 payload='cmd=VIEW;mode=long;count=0;items=filename=gay.txt,words=9,chars=45,last_access=1763635469,owner=Mukund|filename=open.txt.meta,words=0,chars=0,last_access=0,owner=|filename=.gitkeep,words=0,chars=0,last_access=0,owner=|filename=new.txt,words=0,chars=0,last_access=1763634191,owner='
+2025-11-20 16:24:11.454 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=VIEW_STOP'
+2025-11-20 16:24:34.266 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=18 payload='cmd=VIEW;flags=a,l'
+2025-11-20 16:24:34.269 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=76 payload='cmd=VIEW_INFO;count=5;files=test1.txt,tester.sh,open.txt,test2.txt,test3.txt'
+2025-11-20 16:24:34.321 [NM][pid=9733] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=320 payload='cmd=VIEW_INFO;count=5;items=filename=test1.txt,words=0,chars=0,last_access=1763626349|filename=tester.sh,words=8,chars=27,last_access=1763636071|filename=open.txt,words=2,chars=10,last_access=1763636071|filename=test2.txt,words=4,chars=23,last_access=1763636071|filename=test3.txt,words=4,chars=18,last_access=1763636071'
+2025-11-20 16:24:34.321 [NM][pid=9733] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:24:34.321 [NM][pid=9733] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:24:34.321 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=372 payload='cmd=VIEW;mode=long;count=0;items=filename=test1.txt,words=0,chars=0,last_access=1763626349,owner=|filename=tester.sh,words=8,chars=27,last_access=1763636071,owner=Mukund|filename=open.txt,words=2,chars=10,last_access=1763636071,owner=|filename=test2.txt,words=4,chars=23,last_access=1763636071,owner=sai|filename=test3.txt,words=4,chars=18,last_access=1763636071,owner=sai'
+2025-11-20 16:24:34.324 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=90 payload='cmd=VIEW_INFO;count=5;files=test4.txt,file10.txt.meta,gay.txt.meta,new.txt.meta,file10.txt'
+2025-11-20 16:24:34.355 [NM][pid=9733] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=304 payload='cmd=VIEW_INFO;count=5;items=filename=test4.txt,words=0,chars=0,last_access=1763635717|filename=file10.txt.meta,words=0,chars=0,last_access=0|filename=gay.txt.meta,words=0,chars=0,last_access=0|filename=new.txt.meta,words=0,chars=0,last_access=0|filename=file10.txt,words=4,chars=19,last_access=1763636071'
+2025-11-20 16:24:34.355 [NM][pid=9733] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:24:34.355 [NM][pid=9733] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:24:34.355 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=347 payload='cmd=VIEW;mode=long;count=0;items=filename=test4.txt,words=0,chars=0,last_access=1763635717,owner=sai|filename=file10.txt.meta,words=0,chars=0,last_access=0,owner=|filename=gay.txt.meta,words=0,chars=0,last_access=0,owner=|filename=new.txt.meta,words=0,chars=0,last_access=0,owner=|filename=file10.txt,words=4,chars=19,last_access=1763636071,owner='
+2025-11-20 16:24:34.357 [NM][pid=9733] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=66 payload='cmd=VIEW_INFO;count=4;files=gay.txt,open.txt.meta,.gitkeep,new.txt'
+2025-11-20 16:24:34.377 [NM][pid=9733] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=241 payload='cmd=VIEW_INFO;count=4;items=filename=gay.txt,words=9,chars=45,last_access=1763636071|filename=open.txt.meta,words=0,chars=0,last_access=0|filename=.gitkeep,words=0,chars=0,last_access=0|filename=new.txt,words=0,chars=0,last_access=1763634191'
+2025-11-20 16:24:34.377 [NM][pid=9733] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:24:34.377 [NM][pid=9733] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:24:34.377 [NM][pid=9733] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=280 payload='cmd=VIEW;mode=long;count=0;items=filename=gay.txt,words=9,chars=45,last_access=1763636071,owner=Mukund|filename=open.txt.meta,words=0,chars=0,last_access=0,owner=|filename=.gitkeep,words=0,chars=0,last_access=0,owner=|filename=new.txt,words=0,chars=0,last_access=1763634191,owner='
+2025-11-20 16:24:34.377 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=VIEW_STOP'
+2025-11-20 16:24:39.670 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=READ;filename=gay.txt.meta;user=Mukund'
+2025-11-20 16:24:39.670 [NM][pid=9733] ERROR ERROR acl_check file=gay.txt.meta user=Mukund required=1 have=0 allowed=0
+2025-11-20 16:24:39.670 [NM][pid=9733] ERROR ERROR permission_denied op=READ;filename=gay.txt.meta;user=Mukund
+2025-11-20 16:24:39.670 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=78 payload='status=fail;reason=permission_denied;op=READ;filename=gay.txt.meta;user=Mukund'
+2025-11-20 16:24:43.015 [NM][pid=9733] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=39 payload='cmd=READ;filename=gay.txt.meta;user=sai'
+2025-11-20 16:24:43.015 [NM][pid=9733] ERROR ERROR acl_check file=gay.txt.meta user=sai required=1 have=0 allowed=0
+2025-11-20 16:24:43.015 [NM][pid=9733] ERROR ERROR permission_denied op=READ;filename=gay.txt.meta;user=sai
+2025-11-20 16:24:43.015 [NM][pid=9733] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=75 payload='status=fail;reason=permission_denied;op=READ;filename=gay.txt.meta;user=sai'
+2025-11-20 16:27:08.943 [NM][pid=10862] INFO CLIENT_REQUEST cache init capacity=64
+2025-11-20 16:27:14.832 [NM][pid=10862] INFO SS_REQUEST in type=REGISTER sender=SS target=NM len=312 payload='nm_port=7006;client_port=7007;files=18;f0=file10.txt.meta;f1=gay.txt.meta;f2=new.txt.meta;f3=open.txt.meta;f4=test2.txt.meta;f5=test3.txt.meta;f6=test4.txt.meta;f7=tester.sh.meta;f8=file10.txt;f9=new.txt;f10=open.txt;f11=.gitkeep;f12=test1.txt;f13=test2.txt;f14=test3.txt;f15=test4.txt;f16=tester.sh;f17=.gitkeep'
+2025-11-20 16:27:14.832 [NM][pid=10862] INFO SS_REGISTER ip=10.42.0.161 nm_port=7006 client_port=7007 files_listed=18
+2025-11-20 16:27:14.832 [NM][pid=10862] INFO SS_REQUEST out type=ACK sender=NM target=SS len=9 payload='status=ok'
+2025-11-20 16:27:17.464 [NM][pid=10862] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=15 payload='username=Mukund'
+2025-11-20 16:27:17.464 [NM][pid=10862] INFO CLIENT_REGISTER username=Mukund ip=10.42.0.1 port=44036
+2025-11-20 16:27:17.464 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=25 payload='status=ok;username=Mukund'
+2025-11-20 16:27:17.464 [NM][pid=10862] INFO CLIENT_REGISTER user_added username=Mukund
+2025-11-20 16:27:26.849 [NM][pid=10862] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=17 payload='username=RAMnigga'
+2025-11-20 16:27:26.849 [NM][pid=10862] INFO CLIENT_REGISTER username=RAMnigga ip=10.42.0.1 port=44682
+2025-11-20 16:27:26.849 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=27 payload='status=ok;username=RAMnigga'
+2025-11-20 16:27:26.849 [NM][pid=10862] INFO CLIENT_REGISTER user_added username=RAMnigga
+2025-11-20 16:27:46.111 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=18 payload='cmd=VIEW;flags=a,l'
+2025-11-20 16:27:46.134 [NM][pid=10862] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=76 payload='cmd=VIEW_INFO;count=5;files=test1.txt,tester.sh,test2.txt,open.txt,test3.txt'
+2025-11-20 16:27:46.182 [NM][pid=10862] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=320 payload='cmd=VIEW_INFO;count=5;items=filename=test1.txt,words=0,chars=0,last_access=1763626349|filename=tester.sh,words=8,chars=27,last_access=1763636071|filename=test2.txt,words=4,chars=23,last_access=1763636093|filename=open.txt,words=2,chars=10,last_access=1763636093|filename=test3.txt,words=4,chars=18,last_access=1763636093'
+2025-11-20 16:27:46.182 [NM][pid=10862] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:27:46.182 [NM][pid=10862] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:27:46.182 [NM][pid=10862] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=360 payload='cmd=VIEW;mode=long;count=0;items=filename=test1.txt,words=0,chars=0,last_access=1763626349,owner=|filename=tester.sh,words=8,chars=27,last_access=1763636071,owner=|filename=test2.txt,words=4,chars=23,last_access=1763636093,owner=|filename=open.txt,words=2,chars=10,last_access=1763636093,owner=|filename=test3.txt,words=4,chars=18,last_access=1763636093,owner='
+2025-11-20 16:27:46.184 [NM][pid=10862] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=90 payload='cmd=VIEW_INFO;count=5;files=test4.txt,file10.txt.meta,gay.txt.meta,new.txt.meta,file10.txt'
+2025-11-20 16:27:46.214 [NM][pid=10862] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=304 payload='cmd=VIEW_INFO;count=5;items=filename=test4.txt,words=0,chars=0,last_access=1763635717|filename=file10.txt.meta,words=0,chars=0,last_access=0|filename=gay.txt.meta,words=0,chars=0,last_access=0|filename=new.txt.meta,words=0,chars=0,last_access=0|filename=file10.txt,words=4,chars=19,last_access=1763636093'
+2025-11-20 16:27:46.214 [NM][pid=10862] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:27:46.214 [NM][pid=10862] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:27:46.214 [NM][pid=10862] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=344 payload='cmd=VIEW;mode=long;count=0;items=filename=test4.txt,words=0,chars=0,last_access=1763635717,owner=|filename=file10.txt.meta,words=0,chars=0,last_access=0,owner=|filename=gay.txt.meta,words=0,chars=0,last_access=0,owner=|filename=new.txt.meta,words=0,chars=0,last_access=0,owner=|filename=file10.txt,words=4,chars=19,last_access=1763636093,owner='
+2025-11-20 16:27:46.218 [NM][pid=10862] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=101 payload='cmd=VIEW_INFO;count=5;files=open.txt.meta,test2.txt.meta,tester.sh.meta,test3.txt.meta,test4.txt.meta'
+2025-11-20 16:27:46.231 [NM][pid=10862] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=296 payload='cmd=VIEW_INFO;count=5;items=filename=open.txt.meta,words=0,chars=0,last_access=0|filename=test2.txt.meta,words=0,chars=0,last_access=0|filename=tester.sh.meta,words=0,chars=0,last_access=0|filename=test3.txt.meta,words=0,chars=0,last_access=0|filename=test4.txt.meta,words=0,chars=0,last_access=0'
+2025-11-20 16:27:46.231 [NM][pid=10862] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:27:46.231 [NM][pid=10862] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:27:46.231 [NM][pid=10862] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=336 payload='cmd=VIEW;mode=long;count=0;items=filename=open.txt.meta,words=0,chars=0,last_access=0,owner=|filename=test2.txt.meta,words=0,chars=0,last_access=0,owner=|filename=tester.sh.meta,words=0,chars=0,last_access=0,owner=|filename=test3.txt.meta,words=0,chars=0,last_access=0,owner=|filename=test4.txt.meta,words=0,chars=0,last_access=0,owner='
+2025-11-20 16:27:46.233 [NM][pid=10862] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=44 payload='cmd=VIEW_INFO;count=2;files=.gitkeep,new.txt'
+2025-11-20 16:27:46.244 [NM][pid=10862] INFO SS_RESPONSE in type=RESPONSE sender=SS target=NM len=131 payload='cmd=VIEW_INFO;count=2;items=filename=.gitkeep,words=0,chars=0,last_access=0|filename=new.txt,words=0,chars=0,last_access=1763634191'
+2025-11-20 16:27:46.244 [NM][pid=10862] ERROR ERROR unexpected response type=2 from 10.42.0.161:7006
+2025-11-20 16:27:46.244 [NM][pid=10862] INFO CLIENT_RESPONSE VIEW long chunk
+2025-11-20 16:27:46.244 [NM][pid=10862] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=150 payload='cmd=VIEW;mode=long;count=0;items=filename=.gitkeep,words=0,chars=0,last_access=0,owner=|filename=new.txt,words=0,chars=0,last_access=1763634191,owner='
+2025-11-20 16:27:46.244 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=VIEW_STOP'
+2025-11-20 16:28:41.908 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=47 payload='cmd=CREATE;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:28:41.943 [NM][pid=10862] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=47 payload='cmd=CREATE;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:28:42.000 [NM][pid=10862] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:28:42.000 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:28:52.480 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=45 payload='cmd=READ;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:28:52.480 [NM][pid=10862] INFO CLIENT_REQUEST cache insert file=mukundsfile.txt ip=10.42.0.161 size=1
+2025-11-20 16:28:52.480 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:28:52.480 [NM][pid=10862] INFO CLIENT_REQUEST cache fill_success file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:28:52.480 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:28:52.480 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:29:19.080 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=57 payload='cmd=WRITE;filename=mukundsfile.txt;sentence=0;user=Mukund'
+2025-11-20 16:29:19.080 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:29:19.080 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:29:19.080 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:29:31.331 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=57 payload='cmd=WRITE;filename=mukundsfile.txt;sentence=0;user=Mukund'
+2025-11-20 16:29:31.332 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:29:31.332 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:29:31.332 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:29:45.786 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=45 payload='cmd=READ;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:29:45.786 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:29:45.786 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:29:45.786 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:30:04.444 [NM][pid=10862] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=15 payload='username=Mukund'
+2025-11-20 16:30:04.444 [NM][pid=10862] INFO CLIENT_REGISTER username=Mukund ip=10.42.0.1 port=42538
+2025-11-20 16:30:04.444 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=25 payload='status=ok;username=Mukund'
+2025-11-20 16:30:09.986 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=45 payload='cmd=READ;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:30:09.987 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:30:09.987 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:30:09.987 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:31:05.324 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=64 payload='cmd=REMACCESS;filename=mukundsfile.txt;target=Mukund;user=Mukund'
+2025-11-20 16:31:05.324 [NM][pid=10862] ERROR ERROR acl cannot_remove_creator file=mukundsfile.txt actor=Mukund
+2025-11-20 16:31:05.324 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=40 payload='status=fail;reason=cannot_remove_creator'
+2025-11-20 16:31:18.645 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=47 payload='cmd=STREAM;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:31:18.645 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:31:18.645 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=45 payload='cmd=STREAM;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:32:00.665 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=73 payload='cmd=ADDACCESS;filename=mukundsfile.txt;target=RAMnigga;perm=R;user=Mukund'
+2025-11-20 16:32:00.665 [NM][pid=10862] INFO CLIENT_REQUEST acl_store file=mukundsfile.txt user=RAMnigga perm=1
+2025-11-20 16:32:00.665 [NM][pid=10862] INFO CLIENT_REQUEST cache acl_refresh file=mukundsfile.txt
+2025-11-20 16:32:00.665 [NM][pid=10862] INFO CLIENT_RESPONSE acl ok op=ADDACCESS file=mukundsfile.txt user=RAMnigga actor=Mukund
+2025-11-20 16:32:00.665 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=61 payload='status=ok;op=ADDACCESS;filename=mukundsfile.txt;user=RAMnigga'
+2025-11-20 16:32:09.506 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=47 payload='cmd=READ;filename=mukundsfile.txt;user=RAMnigga'
+2025-11-20 16:32:09.506 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:32:09.506 [NM][pid=10862] INFO CLIENT_REQUEST cache perm hit file=mukundsfile.txt user=RAMnigga level=1
+2025-11-20 16:32:09.506 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:32:20.928 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=56 payload='cmd=WRITE;filename=mukundsfil.txt;sentence=0;user=Mukund'
+2025-11-20 16:32:20.928 [NM][pid=10862] ERROR ERROR cache fill_failed file=mukundsfil.txt reason=no_storage
+2025-11-20 16:32:20.928 [NM][pid=10862] ERROR ERROR file_not_found cmd=WRITE filename=mukundsfil.txt ip=10.42.0.1 port=42538
+2025-11-20 16:32:20.928 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=57 payload='status=fail;reason=file_not_found;filename=mukundsfil.txt'
+2025-11-20 16:32:31.024 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=57 payload='cmd=WRITE;filename=mukundsfile.txt;sentence=0;user=Mukund'
+2025-11-20 16:32:31.024 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:32:31.024 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:32:31.024 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:33:08.122 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=73 payload='cmd=ADDACCESS;filename=mukundsfile.txt;target=RAMnigga;perm=W;user=Mukund'
+2025-11-20 16:33:08.123 [NM][pid=10862] INFO CLIENT_REQUEST acl_store file=mukundsfile.txt user=RAMnigga perm=2
+2025-11-20 16:33:08.123 [NM][pid=10862] INFO CLIENT_REQUEST cache acl_refresh file=mukundsfile.txt
+2025-11-20 16:33:08.123 [NM][pid=10862] INFO CLIENT_RESPONSE acl ok op=ADDACCESS file=mukundsfile.txt user=RAMnigga actor=Mukund
+2025-11-20 16:33:08.123 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=61 payload='status=ok;op=ADDACCESS;filename=mukundsfile.txt;user=RAMnigga'
+2025-11-20 16:33:16.540 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=56 payload='cmd=WRITE;filename=mukundsfil.txt;sentence=0;user=Mukund'
+2025-11-20 16:33:16.540 [NM][pid=10862] ERROR ERROR cache fill_failed file=mukundsfil.txt reason=no_storage
+2025-11-20 16:33:16.540 [NM][pid=10862] ERROR ERROR file_not_found cmd=WRITE filename=mukundsfil.txt ip=10.42.0.1 port=42538
+2025-11-20 16:33:16.540 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=57 payload='status=fail;reason=file_not_found;filename=mukundsfil.txt'
+2025-11-20 16:33:24.312 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=57 payload='cmd=WRITE;filename=mukundsfile.txt;sentence=0;user=Mukund'
+2025-11-20 16:33:24.312 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:33:24.312 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:33:24.312 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:33:30.557 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=47 payload='cmd=UNDO;filename=mukundsfile.txt;user=RAMnigga'
+2025-11-20 16:33:30.557 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:33:30.557 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=UNDO;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:34:32.850 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=57 payload='cmd=WRITE;filename=mukundsfile.txt;sentence=3;user=Mukund'
+2025-11-20 16:34:32.850 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:34:32.850 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:34:32.850 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:34:46.365 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=45 payload='cmd=READ;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:34:46.365 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:34:46.365 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:34:46.365 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:35:03.647 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=57 payload='cmd=WRITE;filename=mukundsfile.txt;sentence=2;user=Mukund'
+2025-11-20 16:35:03.647 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:35:03.647 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:35:03.647 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:35:35.287 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=57 payload='cmd=WRITE;filename=mukundsfile.txt;sentence=2;user=Mukund'
+2025-11-20 16:35:35.287 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:35:35.287 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:35:35.287 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:35:57.905 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=57 payload='cmd=WRITE;filename=mukundsfile.txt;sentence=2;user=Mukund'
+2025-11-20 16:35:57.905 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:35:57.905 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:35:57.905 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:36:22.178 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=57 payload='cmd=WRITE;filename=mukundsfile.txt;sentence=2;user=Mukund'
+2025-11-20 16:36:22.178 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:36:22.178 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:36:22.178 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:36:39.267 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=45 payload='cmd=READ;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:36:39.267 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=mukundsfile.txt ip=10.42.0.161
+2025-11-20 16:36:39.267 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=mukundsfile.txt user=Mukund
+2025-11-20 16:36:39.267 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:42:17.218 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=47 payload='cmd=DELETE;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:42:17.222 [NM][pid=10862] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=47 payload='cmd=DELETE;filename=mukundsfile.txt;user=Mukund'
+2025-11-20 16:42:17.248 [NM][pid=10862] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:42:17.248 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:42:17.248 [NM][pid=10862] INFO CLIENT_REQUEST cache invalidate file=mukundsfile.txt
+2025-11-20 16:42:24.683 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=47 payload='cmd=UNDO;filename=mukundsfile.txt;user=RAMnigga'
+2025-11-20 16:42:24.683 [NM][pid=10862] ERROR ERROR cache fill_failed file=mukundsfile.txt reason=no_storage
+2025-11-20 16:42:24.683 [NM][pid=10862] ERROR ERROR file_not_found cmd=UNDO filename=mukundsfile.txt ip=10.42.0.1 port=44682
+2025-11-20 16:42:24.683 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=58 payload='status=fail;reason=file_not_found;filename=mukundsfile.txt'
+2025-11-20 16:42:33.373 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=43 payload='cmd=CREATE;filename=newfile.txt;user=Mukund'
+2025-11-20 16:42:33.377 [NM][pid=10862] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=43 payload='cmd=CREATE;filename=newfile.txt;user=Mukund'
+2025-11-20 16:42:33.430 [NM][pid=10862] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:42:33.430 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:42:38.933 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=53 payload='cmd=WRITE;filename=newfile.txt;sentence=0;user=Mukund'
+2025-11-20 16:42:38.933 [NM][pid=10862] INFO CLIENT_REQUEST cache insert file=newfile.txt ip=10.42.0.161 size=1
+2025-11-20 16:42:38.933 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:42:38.933 [NM][pid=10862] INFO CLIENT_REQUEST cache fill_success file=newfile.txt ip=10.42.0.161
+2025-11-20 16:42:38.933 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=newfile.txt user=Mukund
+2025-11-20 16:42:38.933 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:43:00.028 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=53 payload='cmd=WRITE;filename=newfile.txt;sentence=1;user=Mukund'
+2025-11-20 16:43:00.028 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:43:00.028 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=newfile.txt user=Mukund
+2025-11-20 16:43:00.028 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:43:17.958 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=41 payload='cmd=READ;filename=newfile.txt;user=Mukund'
+2025-11-20 16:43:17.958 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:43:17.958 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=newfile.txt user=Mukund
+2025-11-20 16:43:17.958 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:43:27.586 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=43 payload='cmd=STREAM;filename=newfile.txt;user=Mukund'
+2025-11-20 16:43:27.586 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:43:27.586 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=45 payload='cmd=STREAM;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:44:34.391 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=53 payload='cmd=WRITE;filename=newfile.txt;sentence=0;user=Mukund'
+2025-11-20 16:44:34.391 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:44:34.391 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=newfile.txt user=Mukund
+2025-11-20 16:44:34.391 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:44:47.316 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=41 payload='cmd=READ;filename=newfile.txt;user=Mukund'
+2025-11-20 16:44:47.316 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:44:47.316 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=newfile.txt user=Mukund
+2025-11-20 16:44:47.316 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:45:28.011 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=53 payload='cmd=WRITE;filename=newfile.txt;sentence=0;user=Mukund'
+2025-11-20 16:45:28.011 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:45:28.011 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=newfile.txt user=Mukund
+2025-11-20 16:45:28.011 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:45:40.332 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=41 payload='cmd=READ;filename=newfile.txt;user=Mukund'
+2025-11-20 16:45:40.332 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:45:40.332 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=newfile.txt user=Mukund
+2025-11-20 16:45:40.332 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:45:58.772 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=53 payload='cmd=WRITE;filename=newfile.txt;sentence=0;user=Mukund'
+2025-11-20 16:45:58.772 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:45:58.772 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=newfile.txt user=Mukund
+2025-11-20 16:45:58.772 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:46:13.283 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=41 payload='cmd=READ;filename=newfile.txt;user=Mukund'
+2025-11-20 16:46:13.283 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:46:13.283 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=newfile.txt user=Mukund
+2025-11-20 16:46:13.283 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:46:43.264 [NM][pid=10862] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=16 payload='username=sanjith'
+2025-11-20 16:46:43.264 [NM][pid=10862] INFO CLIENT_REGISTER username=sanjith ip=10.42.0.161 port=46476
+2025-11-20 16:46:43.265 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=26 payload='status=ok;username=sanjith'
+2025-11-20 16:46:43.265 [NM][pid=10862] INFO CLIENT_REGISTER user_added username=sanjith
+2025-11-20 16:46:49.468 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=CREATE;filename=test4.txt;user=sanjith'
+2025-11-20 16:46:49.468 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=49 payload='status=fail;reason=file_exists;filename=test4.txt'
+2025-11-20 16:46:58.913 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=CREATE;filename=test5.txt;user=sanjith'
+2025-11-20 16:46:58.915 [NM][pid=10862] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=42 payload='cmd=CREATE;filename=test5.txt;user=sanjith'
+2025-11-20 16:46:58.949 [NM][pid=10862] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:46:58.950 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:47:04.298 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=52 payload='cmd=WRITE;filename=test5.txt;sentence=0;user=sanjith'
+2025-11-20 16:47:04.298 [NM][pid=10862] INFO CLIENT_REQUEST cache insert file=test5.txt ip=10.42.0.161 size=2
+2025-11-20 16:47:04.298 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=test5.txt ip=10.42.0.161
+2025-11-20 16:47:04.298 [NM][pid=10862] INFO CLIENT_REQUEST cache fill_success file=test5.txt ip=10.42.0.161
+2025-11-20 16:47:04.298 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=test5.txt user=sanjith
+2025-11-20 16:47:04.298 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:47:24.511 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=STREAM;filename=test5.txt;user=sanjith'
+2025-11-20 16:47:24.511 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=test5.txt ip=10.42.0.161
+2025-11-20 16:47:24.511 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=45 payload='cmd=STREAM;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:47:33.430 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=40 payload='cmd=READ;filename=test5.txt;user=sanjith'
+2025-11-20 16:47:33.430 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=test5.txt ip=10.42.0.161
+2025-11-20 16:47:33.430 [NM][pid=10862] INFO CLIENT_REQUEST cache perm creator file=test5.txt user=sanjith
+2025-11-20 16:47:33.430 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:47:36.560 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=43 payload='cmd=STREAM;filename=newfile.txt;user=Mukund'
+2025-11-20 16:47:36.560 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:47:36.560 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=45 payload='cmd=STREAM;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:48:08.404 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=68 payload='cmd=ADDACCESS;filename=newfile.txt;target=sanjith;perm=R;user=Mukund'
+2025-11-20 16:48:08.404 [NM][pid=10862] INFO CLIENT_REQUEST acl_store file=newfile.txt user=sanjith perm=1
+2025-11-20 16:48:08.404 [NM][pid=10862] INFO CLIENT_REQUEST cache acl_refresh file=newfile.txt
+2025-11-20 16:48:08.404 [NM][pid=10862] INFO CLIENT_RESPONSE acl ok op=ADDACCESS file=newfile.txt user=sanjith actor=Mukund
+2025-11-20 16:48:08.404 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=56 payload='status=ok;op=ADDACCESS;filename=newfile.txt;user=sanjith'
+2025-11-20 16:48:14.283 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=READ;filename=newfile.txt;user=sanjith'
+2025-11-20 16:48:14.283 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:48:14.283 [NM][pid=10862] INFO CLIENT_REQUEST cache perm hit file=newfile.txt user=sanjith level=1
+2025-11-20 16:48:14.283 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=43 payload='cmd=READ;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:48:31.731 [NM][pid=10862] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=44 payload='cmd=STREAM;filename=newfile.txt;user=sanjith'
+2025-11-20 16:48:31.731 [NM][pid=10862] INFO CLIENT_REQUEST cache hit file=newfile.txt ip=10.42.0.161
+2025-11-20 16:48:31.731 [NM][pid=10862] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=45 payload='cmd=STREAM;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:50:26.337 [NM][pid=10862] INFO CLIENT_REQUEST cache shutdown cleared=64
+2025-11-20 16:50:37.007 [NM][pid=12023] INFO CLIENT_REQUEST cache init capacity=64
+2025-11-20 16:50:49.478 [NM][pid=12023] INFO SS_REQUEST in type=REGISTER sender=SS target=NM len=382 payload='nm_port=7006;client_port=7007;files=22;f0=file10.txt.meta;f1=gay.txt.meta;f2=new.txt.meta;f3=newfile.txt.meta;f4=open.txt.meta;f5=test2.txt.meta;f6=test3.txt.meta;f7=test4.txt.meta;f8=test5.txt.meta;f9=tester.sh.meta;f10=file10.txt;f11=new.txt;f12=newfile.txt;f13=open.txt;f14=.gitkeep;f15=test1.txt;f16=test2.txt;f17=test3.txt;f18=test4.txt;f19=test5.txt;f20=tester.sh;f21=.gitkeep'
+2025-11-20 16:50:49.478 [NM][pid=12023] INFO SS_REGISTER ip=10.42.0.161 nm_port=7006 client_port=7007 files_listed=22
+2025-11-20 16:50:49.479 [NM][pid=12023] INFO SS_REQUEST out type=ACK sender=NM target=SS len=9 payload='status=ok'
+2025-11-20 16:51:00.519 [NM][pid=12023] INFO CLIENT_REQUEST in type=REGISTER sender=CLIENT target=NM len=16 payload='username=sanjith'
+2025-11-20 16:51:00.519 [NM][pid=12023] INFO CLIENT_REGISTER username=sanjith ip=10.42.0.161 port=45128
+2025-11-20 16:51:00.519 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=26 payload='status=ok;username=sanjith'
+2025-11-20 16:51:00.519 [NM][pid=12023] INFO CLIENT_REGISTER user_added username=sanjith
+2025-11-20 16:51:03.297 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=40 payload='cmd=CREATE;filename=new.txt;user=sanjith'
+2025-11-20 16:51:03.297 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=47 payload='status=fail;reason=file_exists;filename=new.txt'
+2025-11-20 16:51:08.132 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=42 payload='cmd=CREATE;filename=test6.txt;user=sanjith'
+2025-11-20 16:51:08.136 [NM][pid=12023] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=42 payload='cmd=CREATE;filename=test6.txt;user=sanjith'
+2025-11-20 16:51:08.190 [NM][pid=12023] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:51:08.190 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:51:10.939 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=38 payload='cmd=INFO;filename=new.txt;user=sanjith'
+2025-11-20 16:51:10.948 [NM][pid=12023] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=25 payload='cmd=INFO;filename=new.txt'
+2025-11-20 16:51:11.169 [NM][pid=12023] INFO SS_RESPONSE in type=ERROR sender=SS target=NM len=16 payload='UNKNOWN_CMD:INFO'
+2025-11-20 16:51:11.169 [NM][pid=12023] ERROR ERROR storage error from 10.42.0.161:7006 'UNKNOWN_CMD:INFO'
+2025-11-20 16:51:11.169 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=49 payload='status=fail;reason=storage_error;UNKNOWN_CMD:INFO'
+2025-11-20 16:51:11.177 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=38 payload='cmd=READ;filename=new.txt;user=sanjith'
+2025-11-20 16:51:11.177 [NM][pid=12023] INFO CLIENT_REQUEST cache insert file=new.txt ip=10.42.0.161 size=1
+2025-11-20 16:51:11.177 [NM][pid=12023] INFO CLIENT_REQUEST cache hit file=new.txt ip=10.42.0.161
+2025-11-20 16:51:11.177 [NM][pid=12023] INFO CLIENT_REQUEST cache fill_success file=new.txt ip=10.42.0.161
+2025-11-20 16:51:11.177 [NM][pid=12023] INFO CLIENT_REQUEST cache perm miss file=new.txt user=sanjith
+2025-11-20 16:51:11.177 [NM][pid=12023] ERROR ERROR acl_check file=new.txt user=sanjith required=1 have=0 allowed=0
+2025-11-20 16:51:11.177 [NM][pid=12023] ERROR ERROR permission_denied op=READ;filename=new.txt;user=sanjith
+2025-11-20 16:51:11.177 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=74 payload='status=fail;reason=permission_denied;op=READ;filename=new.txt;user=sanjith'
+2025-11-20 16:51:20.682 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=38 payload='cmd=READ;filename=new.txt;user=sanjith'
+2025-11-20 16:51:20.682 [NM][pid=12023] INFO CLIENT_REQUEST cache hit file=new.txt ip=10.42.0.161
+2025-11-20 16:51:20.682 [NM][pid=12023] INFO CLIENT_REQUEST cache perm miss file=new.txt user=sanjith
+2025-11-20 16:51:20.682 [NM][pid=12023] ERROR ERROR acl_check file=new.txt user=sanjith required=1 have=0 allowed=0
+2025-11-20 16:51:20.682 [NM][pid=12023] ERROR ERROR permission_denied op=READ;filename=new.txt;user=sanjith
+2025-11-20 16:51:20.682 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=74 payload='status=fail;reason=permission_denied;op=READ;filename=new.txt;user=sanjith'
+2025-11-20 16:51:33.076 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=50 payload='cmd=WRITE;filename=new.txt;sentence=0;user=sanjith'
+2025-11-20 16:51:33.076 [NM][pid=12023] INFO CLIENT_REQUEST cache hit file=new.txt ip=10.42.0.161
+2025-11-20 16:51:33.076 [NM][pid=12023] INFO CLIENT_REQUEST cache perm miss file=new.txt user=sanjith
+2025-11-20 16:51:33.076 [NM][pid=12023] ERROR ERROR acl_check file=new.txt user=sanjith required=2 have=0 allowed=0
+2025-11-20 16:51:33.076 [NM][pid=12023] ERROR ERROR permission_denied op=WRITE;filename=new.txt;user=sanjith
+2025-11-20 16:51:33.076 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ERROR sender=NM target=CLIENT len=75 payload='status=fail;reason=permission_denied;op=WRITE;filename=new.txt;user=sanjith'
+2025-11-20 16:52:29.584 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=44 payload='cmd=CREATE;filename=unique1.txt;user=sanjith'
+2025-11-20 16:52:29.623 [NM][pid=12023] INFO SS_REQUEST out type=REQUEST sender=CLIENT target=SS len=44 payload='cmd=CREATE;filename=unique1.txt;user=sanjith'
+2025-11-20 16:52:29.650 [NM][pid=12023] INFO SS_RESPONSE in type=ACK sender=SS target=NM len=2 payload='OK'
+2025-11-20 16:52:29.650 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=2 payload='OK'
+2025-11-20 16:52:33.527 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=21 payload='cmd=LIST;user=sanjith'
+2025-11-20 16:52:33.527 [NM][pid=12023] INFO CLIENT_RESPONSE LIST count=1
+2025-11-20 16:52:33.527 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=30 payload='cmd=LIST;users=sanjith;count=1'
+2025-11-20 16:52:36.831 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=8 payload='cmd=VIEW'
+2025-11-20 16:52:36.831 [NM][pid=12023] INFO CLIENT_RESPONSE VIEW list chunk count=2
+2025-11-20 16:52:36.831 [NM][pid=12023] INFO CLIENT_RESPONSE out type=DATA sender=NM target=CLIENT len=54 payload='cmd=VIEW;mode=list;count=2;files=test6.txt,unique1.txt'
+2025-11-20 16:52:36.831 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=13 payload='cmd=VIEW_STOP'
+2025-11-20 16:52:44.446 [NM][pid=12023] INFO CLIENT_REQUEST in type=REQUEST sender=CLIENT target=NM len=54 payload='cmd=WRITE;filename=unique1.txt;sentence=0;user=sanjith'
+2025-11-20 16:52:44.446 [NM][pid=12023] INFO CLIENT_REQUEST cache insert file=unique1.txt ip=10.42.0.161 size=2
+2025-11-20 16:52:44.446 [NM][pid=12023] INFO CLIENT_REQUEST cache hit file=unique1.txt ip=10.42.0.161
+2025-11-20 16:52:44.446 [NM][pid=12023] INFO CLIENT_REQUEST cache fill_success file=unique1.txt ip=10.42.0.161
+2025-11-20 16:52:44.446 [NM][pid=12023] INFO CLIENT_REQUEST cache perm creator file=unique1.txt user=sanjith
+2025-11-20 16:52:44.446 [NM][pid=12023] INFO CLIENT_RESPONSE out type=ACK sender=NM target=CLIENT len=44 payload='cmd=WRITE;ss_ip=10.42.0.161;client_port=7007'
+2025-11-20 16:55:13.002 [NM][pid=12023] INFO CLIENT_REQUEST cache shutdown cleared=64
