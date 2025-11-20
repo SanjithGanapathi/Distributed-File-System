@@ -218,33 +218,30 @@ static size_t count_words_buffer(const char *data, size_t len) {
 static int handle_info(ss_sock_t s, const char *root, const char *filename) {
     char path[1024];
     snprintf(path, sizeof(path), "%s/%s", root, filename);
-    
+
     struct stat st;
     if (stat(path, &st) != 0) {
         ss_send_line(s, "ERROR: FILE_NOT_FOUND");
         return -1;
     }
-    
+
     char line[2048];
     char size_str[128];
     char created_buf[64];
     char updated_buf[64];
 
-    // Format size
     format_size(st.st_size, size_str, sizeof(size_str));
-
-    // Send header
     snprintf(line, sizeof(line), "=== File Information: %s ===", filename);
     ss_send_line(s, line);
-    
-    // Gather filesystem-level metadata
-    SSMeta meta; int mrc = ss_meta_load(root, filename, &meta);
-    (void)mrc;
+
+    SSMeta meta; memset(&meta, 0, sizeof(meta));
+    if (ss_meta_load(root, filename, &meta) != 0) {
+        snprintf(meta.owner, sizeof(meta.owner), "unknown");
+    }
     const char *owner_name = meta.owner[0] ? meta.owner : "unknown";
     format_epoch(meta.created_at, created_buf, sizeof(created_buf));
     format_epoch(meta.updated_at, updated_buf, sizeof(updated_buf));
 
-    // Compute content statistics
     long long char_count = (long long)st.st_size;
     size_t words = 0;
     char *data = NULL; size_t data_len = 0;
@@ -253,7 +250,6 @@ static int handle_info(ss_sock_t s, const char *root, const char *filename) {
     }
     if (data) free(data);
 
-    // Emit distributed filesystem metadata
     const char *ftype = S_ISREG(st.st_mode) ? "Regular File" :
                         S_ISDIR(st.st_mode) ? "Directory" :
                         S_ISLNK(st.st_mode) ? "Symbolic Link" : "Other";

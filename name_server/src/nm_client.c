@@ -426,6 +426,16 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 char extra[256]; snprintf(extra, sizeof(extra), "ip=%s;port=%d", ss_ip, ss_client_port);
                 send_client_error(fd, "storage_unreachable", extra); return;
             }
+            if (actor && actor[0]) {
+                char userline[512]; snprintf(userline, sizeof(userline), "USER %s", actor);
+                if (send_line(ss, userline) != 0) { net_close(ss); send_client_error(fd, "storage_error", NULL); return; }
+                char user_ack[256]; int ur = recv_line(ss, user_ack, sizeof(user_ack));
+                if (ur <= 0 || strcmp(user_ack, "OK") != 0) {
+                    net_close(ss);
+                    send_client_error(fd, "storage_error", "user_handshake_failed");
+                    return;
+                }
+            }
             char reqline[512]; snprintf(reqline, sizeof(reqline), "READ %s", filename);
             if (send_line(ss, reqline) != 0) { net_close(ss); send_client_error(fd, "storage_error", NULL); return; }
             char ackline[1024]; int rr = recv_line(ss, ackline, sizeof(ackline));
