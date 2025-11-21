@@ -18,6 +18,7 @@
 #include "../include/nm_storage.h"
 #include "../include/nm_log.h"
 #include "../include/nm_users.h"
+#include "../include/nm_cache.h"
 #include "../../common/include/protocol_common.h"
 
 static int client_listen_fd = -1;
@@ -211,6 +212,8 @@ int nm_network_init(const char *bind_ip, uint16_t client_port, uint16_t storage_
     }
     pthread_mutex_unlock(&g_file_table_lock);
 
+    nm_cache_init(64);
+
     client_listen_fd = setup_listener(bind_ip, client_port, "client");
     if (client_listen_fd < 0) {
         nm_network_shutdown();
@@ -333,6 +336,7 @@ void nm_network_shutdown(void) {
         g_file_table = NULL;
     }
     pthread_mutex_unlock(&g_file_table_lock);
+    nm_cache_shutdown();
     users_shutdown();
     nm_log_shutdown();
 }

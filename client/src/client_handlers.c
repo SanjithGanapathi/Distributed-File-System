@@ -36,9 +36,23 @@ static void trim_line(char *s) {
     while (n > 0 && (s[n-1] == '\n' || s[n-1] == '\r')) { s[--n] = '\0'; }
 }
 
+static int send_user_handshake(sock_t ss) {
+    const char *user = client_get_username();
+    if (!user || !*user) return 0;
+    char line[256];
+    snprintf(line, sizeof(line), "USER %s", user);
+    if (send_line(ss, line) != 0) return -1;
+    char ack[512];
+    int r = recv_line(ss, ack, sizeof(ack));
+    if (r <= 0) return -1;
+    if (strcmp(ack, "OK") != 0) return -1;
+    return 0;
+}
+
 static int start_read_session(const char *ss_ip, uint16_t ss_port, const char *filename) {
     sock_t ss;
     if (tcp_connect(ss_ip, ss_port, &ss) != 0) return -1;
+    if (send_user_handshake(ss) != 0) { net_close(ss); return -1; }
     char line[1024];
     snprintf(line, sizeof(line), "READ %s", filename);
     if (send_line(ss, line) != 0) { net_close(ss); return -1; }
@@ -48,7 +62,7 @@ static int start_read_session(const char *ss_ip, uint16_t ss_port, const char *f
     char *acc = NULL; size_t acc_len = 0, acc_cap = 0;
     for (;;) {
         int rr = recv_line(ss, line, sizeof(line));
-        if (rr <= 0) { free(acc); net_close(ss); return -1; }
+        if (rr < 0) { free(acc); net_close(ss); return -1; }
         if (strcmp(line, "DONE") == 0) break;
         size_t L = strlen(line);
         if (acc_len + L + 1 > acc_cap) {
@@ -60,7 +74,13 @@ static int start_read_session(const char *ss_ip, uint16_t ss_port, const char *f
         }
         memcpy(acc + acc_len, line, L); acc_len += L; acc[acc_len] = '\0';
     }
-    if (acc) { printf("%s\n", acc); free(acc); } else { printf("\n"); }
+    if (acc) {
+        if (*acc) printf("%s\n", acc);
+        else printf("\n");
+        free(acc);
+    } else {
+        printf("\n");
+    }
     net_close(ss);
     return 0;
 }
@@ -68,6 +88,7 @@ static int start_read_session(const char *ss_ip, uint16_t ss_port, const char *f
 static int start_stream_session(const char *ss_ip, uint16_t ss_port, const char *filename) {
     sock_t ss;
     if (tcp_connect(ss_ip, ss_port, &ss) != 0) return -1;
+    if (send_user_handshake(ss) != 0) { net_close(ss); return -1; }
     char line[1024];
     snprintf(line, sizeof(line), "STREAM %s", filename);
     if (send_line(ss, line) != 0) { net_close(ss); return -1; }
@@ -88,6 +109,7 @@ static int start_stream_session(const char *ss_ip, uint16_t ss_port, const char 
 static int start_write_session(const char *ss_ip, uint16_t ss_port, const char *filename, int sentence_number) {
     sock_t ss;
     if (tcp_connect(ss_ip, ss_port, &ss) != 0) return -1;
+    if (send_user_handshake(ss) != 0) { net_close(ss); return -1; }
     char line[1024];
     snprintf(line, sizeof(line), "WRITE %s %d", filename, sentence_number);
     if (send_line(ss, line) != 0) { net_close(ss); return -1; }
@@ -114,6 +136,7 @@ static int start_write_session(const char *ss_ip, uint16_t ss_port, const char *
 static int start_undo_session(const char *ss_ip, uint16_t ss_port, const char *filename) {
     sock_t ss;
     if (tcp_connect(ss_ip, ss_port, &ss) != 0) return -1;
+    if (send_user_handshake(ss) != 0) { net_close(ss); return -1; }
     char line[1024];
     snprintf(line, sizeof(line), "UNDO %s", filename);
     if (send_line(ss, line) != 0) { net_close(ss); return -1; }
@@ -125,6 +148,7 @@ static int start_undo_session(const char *ss_ip, uint16_t ss_port, const char *f
 static int start_info_session(const char *ss_ip, uint16_t ss_port, const char *filename) {
     sock_t ss;
     if (tcp_connect(ss_ip, ss_port, &ss) != 0) return -1;
+    if (send_user_handshake(ss) != 0) { net_close(ss); return -1; }
     char line[2048];
     snprintf(line, sizeof(line), "INFO %s", filename);
     if (send_line(ss, line) != 0) { net_close(ss); return -1; }
@@ -153,6 +177,50 @@ static int handle_create(const ClientCommand *cmd, sock_t sock) {
     if (rc == 0) { printf("OK\n"); return 0; }
     if (rc > 0) { printf("ERROR: %s\n", resp.payload); return 1; }
     return -1;
+}
+static int handle_exec(const ClientCommand *cmd, sock_t sock) {
+    const char *user = client_get_username();
+    char kv[512];
+    if (user && user[0]) snprintf(kv, sizeof(kv), "filename=%s;user=%s", cmd->filename, user);
+    else snprintf(kv, sizeof(kv), "filename=%s", cmd->filename);
+
+    ProtocolMessage req; memset(&req, 0, sizeof(req));
+    req.type = MSG_REQUEST;
+    req.sender = ROLE_CLIENT;
+    req.target = ROLE_NAME_SERVER;
+    snprintf(req.payload, sizeof(req.payload), "cmd=EXEC;%s", kv);
+    req.payload_length = (int)strlen(req.payload);
+
+    char out_line[MAX_MSG_SIZE];
+    serialize_message(&req, out_line);
+    if (send_line(sock, out_line) != 0) return -1;
+
+    for (;;) {
+        char in_line[MAX_MSG_SIZE];
+        int r = recv_line(sock, in_line, sizeof(in_line));
+        if (r <= 0) return -1;
+
+        ProtocolMessage msg; memset(&msg, 0, sizeof(msg));
+        if (deserialize_message(in_line, &msg) != 0) return -1;
+
+        if (msg.type == MSG_ERROR) {
+            printf("ERROR: %s\n", msg.payload);
+            return 1;
+        }
+
+        if (msg.type == MSG_DATA || msg.type == MSG_RESPONSE) {
+            if (msg.payload[0]) printf("%s\n", msg.payload);
+            else printf("\n");
+            continue;
+        }
+
+        if (msg.type == MSG_ACK) {
+            if (strstr(msg.payload, "cmd=EXEC_STOP")) {
+                return 0;
+            }
+            continue;
+        }
+    }
 }
 
 static int handle_delete(const ClientCommand *cmd, sock_t sock) {

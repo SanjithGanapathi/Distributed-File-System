@@ -7,6 +7,8 @@
 #include "../include/nm_view.h"
 #include "../include/nm_users.h"
 #include "../include/nm_log.h"
+#include "../include/nm_cache.h"
+#include "../../common/include/net_common.h"
 
 static int tcp_connect_simple(const char *ip, int port) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -116,18 +118,84 @@ static bool file_metadata_exists(const char *filename) {
     return exists;
 }
 
+static void forward_acl_update_to_storage(const char *filename,
+                                          const char *target_user,
+                                          int perm_level,
+                                          bool is_remove) {
+    if (!filename || !*filename || !target_user || !*target_user) return;
+    char ss_ip[INET_ADDRSTRLEN] = "";
+    int ss_nm_port = -1;
+    int ss_client_port = -1;
+
+    pthread_mutex_lock(&g_file_table_lock);
+    if (g_file_table) {
+        struct FileMetadata *meta = ht_get(g_file_table, filename);
+        if (meta && meta->storage_server_ip && meta->storage_server_ip[0]) {
+            strncpy(ss_ip, meta->storage_server_ip, sizeof(ss_ip) - 1);
+            ss_ip[sizeof(ss_ip) - 1] = '\0';
+            ss_nm_port = meta->ss_ns_port;
+            ss_client_port = meta->ss_client_port;
+        }
+    }
+    pthread_mutex_unlock(&g_file_table_lock);
+
+    if (!ss_ip[0] || ss_nm_port <= 0) {
+        nm_log_event(LOG_ERROR, "acl sync skipped file=%s reason=no_storage_mapping", filename);
+        return;
+    }
+
+    struct storage_server_entry target;
+    memset(&target, 0, sizeof(target));
+    strncpy(target.ip, ss_ip, sizeof(target.ip) - 1);
+    target.ip[sizeof(target.ip) - 1] = '\0';
+    target.nm_port = ss_nm_port;
+    target.client_port = ss_client_port;
+
+    ProtocolMessage req;
+    memset(&req, 0, sizeof(req));
+    req.type = MSG_REQUEST;
+    req.sender = ROLE_NAME_SERVER;
+    req.target = ROLE_STORAGE_SERVER;
+
+    if (is_remove) {
+        req.payload_length = snprintf(req.payload, sizeof(req.payload),
+                                      "cmd=ACLREMOVE;filename=%s;user=%s",
+                                      filename, target_user);
+    } else {
+        req.payload_length = snprintf(req.payload, sizeof(req.payload),
+                                      "cmd=ACLUPDATE;filename=%s;user=%s;perm=%d",
+                                      filename, target_user, perm_level);
+    }
+    if (req.payload_length < 0) req.payload_length = 0;
+
+    ProtocolMessage resp;
+    memset(&resp, 0, sizeof(resp));
+    int rc = storage_forward_request(&target, &req, &resp);
+    if (rc != 0 || resp.type != MSG_ACK) {
+        nm_log_event(LOG_ERROR, "acl sync_failed file=%s user=%s rc=%d", filename, target_user, rc);
+    } else {
+        nm_log_event(LOG_CLIENT_REQUEST, "acl sync_ok file=%s user=%s", filename, target_user);
+    }
+}
+
 /* Returns 1 if user is creator or has required permission level, 0 otherwise. */
 static int has_required_permission(const char *filename,
                                    const char *username,
                                    int required_level) {
     if (!filename || !*filename || !username || !*username) return 0;
+    int cache_allowed = 0;
+    if (nm_cache_check_permission(filename, username, required_level, &cache_allowed) == 0 && cache_allowed) {
+        return 1;
+    }
     int allowed = 0;
     pthread_mutex_lock(&g_file_table_lock);
     if (g_file_table) {
         struct FileMetadata *meta = ht_get(g_file_table, filename);
         if (meta) {
             const char *creator = meta->creator_username ? meta->creator_username : "";
-            if (creator[0] && strcmp(creator, username) == 0) {
+            if (!creator[0]) {
+                allowed = 1;
+            } else if (creator[0] && strcmp(creator, username) == 0) {
                 allowed = 1;
             } else {
                 int p = permissions_get(meta, username);
@@ -256,6 +324,9 @@ static int record_file_metadata(const char *filename,
 
 out:
     pthread_mutex_unlock(&g_file_table_lock);
+    if (rc == 0) {
+        nm_cache_invalidate(filename);
+    }
     return rc;
 }
 
@@ -269,30 +340,10 @@ static int remove_file_metadata_entry(const char *filename) {
         removed = ht_delete(g_file_table, filename);
     }
     pthread_mutex_unlock(&g_file_table_lock);
+    if (removed) {
+        nm_cache_invalidate(filename);
+    }
     return removed;
-}
-
-static int resolve_file_storage_server(const char *filename,
-                                       char *out_ip,
-                                       size_t out_ip_len,
-                                       int *out_port) {
-    if (!filename || !*filename || !out_ip || !out_port) {
-        return -1;
-    }
-
-    int rc = -1;
-    pthread_mutex_lock(&g_file_table_lock);
-    if (g_file_table) {
-        struct FileMetadata *meta = ht_get(g_file_table, filename);
-        if (meta && meta->storage_server_ip && meta->storage_server_ip[0]) {
-            strncpy(out_ip, meta->storage_server_ip, out_ip_len - 1);
-            out_ip[out_ip_len - 1] = '\0';
-            *out_port = meta->ss_client_port;
-            rc = 0;
-        }
-    }
-    pthread_mutex_unlock(&g_file_table_lock);
-    return rc;
 }
 
 static int parse_username_from_body(const char *body, char *out, size_t max_out_len) {
@@ -423,6 +474,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 }
 
                 int ok = 1;
+                int touched_acl = 0;
                 if (strcmp(op, "ADDACCESS") == 0) {
                     /* Do not reduce owner's permission; if target is creator, keep owner */
                     if (creator[0] && strcmp(acl_user, creator) == 0) {
@@ -431,6 +483,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                         ok = permissions_set(meta, acl_user, acl_perm);
                     }
                     meta->last_edit_time = time(NULL);
+                    touched_acl = 1;
                 } else if (strcmp(op, "REMACCESS") == 0) {
                     if (creator[0] && strcmp(acl_user, creator) == 0) {
                         pthread_mutex_unlock(&g_file_table_lock);
@@ -440,6 +493,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                     }
                     (void)permissions_remove(meta, acl_user); /* ok even if not present */
                     meta->last_edit_time = time(NULL);
+                    touched_acl = 1;
                 }
                 pthread_mutex_unlock(&g_file_table_lock);
 
@@ -447,6 +501,15 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                     nm_log_event(LOG_ERROR, "acl update_failed op=%s file=%s user=%s", op, acl_file, acl_user);
                     send_client_error(fd, "acl_update_failed", NULL);
                     return;
+                }
+
+                if (touched_acl) {
+                    nm_cache_update_acl(acl_file);
+                    if (strcmp(op, "REMACCESS") == 0) {
+                        forward_acl_update_to_storage(acl_file, acl_user, 0, true);
+                    } else {
+                        forward_acl_update_to_storage(acl_file, acl_user, acl_perm, false);
+                    }
                 }
 
                 char ack_payload[256];
@@ -480,9 +543,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
         bool is_remacc = (strcmp(cmd, "REMACCESS") == 0);
         bool is_view   = (strcmp(cmd, "VIEW")   == 0);
 
-        bool is_exec   = (strcmp(cmd, "EXEC")   == 0);
-
-        if (!is_create && !is_delete && !is_write && !is_undo && !is_read && !is_stream && !is_info && !is_list && !is_addacc && !is_remacc && !is_view && !is_exec) {
+        if (!is_create && !is_delete && !is_write && !is_undo && !is_read && !is_stream && !is_info && !is_list && !is_addacc && !is_remacc && !is_view && strcmp(cmd, "EXEC") != 0) {
             fprintf(stderr, "Unsupported client command '%s' from %s:%d\n", cmd, peer_ip, peer_port);
             nm_log_event(LOG_ERROR, "unsupported_cmd cmd=%s ip=%s port=%d", cmd, peer_ip, peer_port);
             char extra[128];
@@ -515,6 +576,115 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 return;
             }
             (void)nm_handle_info(ctx, fd, peer_ip, peer_port, filename);
+            return;
+        }
+
+        /* EXEC */
+        if (strcmp(cmd, "EXEC") == 0) {
+            if (!filename[0]) { send_client_error(fd, "missing_filename", NULL); return; }
+            char ss_ip[INET_ADDRSTRLEN] = "";
+            int ss_client_port = -1;
+            int ss_nm_port = -1;
+            if (nm_cache_resolve(filename, ss_ip, sizeof(ss_ip), &ss_client_port, &ss_nm_port) != 0) {
+                char extra[256]; snprintf(extra, sizeof(extra), "filename=%s", filename);
+                send_client_error(fd, "file_not_found", extra); return;
+            }
+            const char *actor = ctx->client_username;
+            if (!has_required_permission(filename, actor, 1)) {
+                char extra[256]; snprintf(extra, sizeof(extra), "op=EXEC;filename=%s;user=%s", filename, actor ? actor : "");
+                send_client_error(fd, "permission_denied", extra); return;
+            }
+
+            sock_t ss;
+            if (tcp_connect(ss_ip, (uint16_t)ss_client_port, &ss) != 0) {
+                char extra[256]; snprintf(extra, sizeof(extra), "ip=%s;port=%d", ss_ip, ss_client_port);
+                send_client_error(fd, "storage_unreachable", extra); return;
+            }
+            if (actor && actor[0]) {
+                char userline[512]; snprintf(userline, sizeof(userline), "USER %s", actor);
+                if (send_line(ss, userline) != 0) { net_close(ss); send_client_error(fd, "storage_error", NULL); return; }
+                char user_ack[256]; int ur = recv_line(ss, user_ack, sizeof(user_ack));
+                if (ur <= 0 || strcmp(user_ack, "OK") != 0) {
+                    net_close(ss);
+                    send_client_error(fd, "storage_error", "user_handshake_failed");
+                    return;
+                }
+            }
+            char reqline[512]; snprintf(reqline, sizeof(reqline), "READ %s", filename);
+            if (send_line(ss, reqline) != 0) { net_close(ss); send_client_error(fd, "storage_error", NULL); return; }
+            char ackline[1024]; int rr = recv_line(ss, ackline, sizeof(ackline));
+            if (rr <= 0) { net_close(ss); send_client_error(fd, "storage_error", NULL); return; }
+            if (strcmp(ackline, "OK") != 0) { net_close(ss); send_client_error(fd, "storage_error", ackline); return; }
+
+            char *script = NULL; size_t slen = 0, scap = 0;
+            for (;;) {
+                char linebuf[4096];
+                int lr = recv_line(ss, linebuf, sizeof(linebuf));
+                if (lr <= 0) { free(script); net_close(ss); send_client_error(fd, "storage_error", NULL); return; }
+                if (strcmp(linebuf, "DONE") == 0) break;
+                size_t L = (size_t)strlen(linebuf);
+                if (slen + L + 1 > scap) {
+                    size_t nc = scap ? scap * 2 : 8192;
+                    while (nc < slen + L + 1) nc *= 2;
+                    char *nb = (char*)realloc(script, nc);
+                    if (!nb) { free(script); net_close(ss); send_client_error(fd, "no_memory", NULL); return; }
+                    script = nb; scap = nc;
+                }
+                memcpy(script + slen, linebuf, L);
+                slen += L;
+                script[slen] = '\0';
+            }
+            net_close(ss);
+
+            char tmpname[] = "/tmp/nm_exec_XXXXXX";
+            int tfd = mkstemp(tmpname);
+            if (tfd < 0) { free(script); send_client_error(fd, "exec_prepare_failed", NULL); return; }
+            ssize_t off = 0; ssize_t tot = (ssize_t)slen;
+            while (off < tot) {
+                ssize_t w = write(tfd, script + off, (size_t)(tot - off));
+                if (w <= 0) { close(tfd); unlink(tmpname); free(script); send_client_error(fd, "exec_write_failed", NULL); return; }
+                off += w;
+            }
+            fsync(tfd);
+            close(tfd);
+
+            char cmdline[1024];
+            snprintf(cmdline, sizeof(cmdline), "bash %s 2>&1", tmpname);
+            FILE *pp = popen(cmdline, "r");
+            if (!pp) { unlink(tmpname); free(script); send_client_error(fd, "exec_failed", NULL); return; }
+            char outbuf[4096];
+            for (;;) {
+                if (!fgets(outbuf, sizeof(outbuf), pp)) break;
+                size_t len = strlen(outbuf);
+                while (len > 0 && (outbuf[len-1] == '\n' || outbuf[len-1] == '\r')) { outbuf[--len] = '\0'; }
+                size_t pos = 0;
+                while (pos < len) {
+                    ProtocolMessage out; memset(&out, 0, sizeof(out));
+                    out.type = MSG_DATA; out.sender = ROLE_NAME_SERVER; out.target = ROLE_CLIENT;
+                    size_t room = sizeof(out.payload) - 1;
+                    size_t chunk = (len - pos) < room ? (len - pos) : room;
+                    memcpy(out.payload, outbuf + pos, chunk);
+                    out.payload[chunk] = '\0';
+                    out.payload_length = (int)chunk;
+                    send_message(fd, &out);
+                    pos += chunk;
+                }
+                if (len == 0) {
+                    ProtocolMessage out; memset(&out, 0, sizeof(out));
+                    out.type = MSG_DATA; out.sender = ROLE_NAME_SERVER; out.target = ROLE_CLIENT;
+                    out.payload[0] = '\0'; out.payload_length = 0;
+                    send_message(fd, &out);
+                }
+            }
+            pclose(pp);
+            unlink(tmpname);
+            free(script);
+
+            ProtocolMessage stop; memset(&stop, 0, sizeof(stop));
+            stop.type = MSG_ACK; stop.sender = ROLE_NAME_SERVER; stop.target = ROLE_CLIENT;
+            stop.payload_length = snprintf(stop.payload, sizeof(stop.payload), "cmd=EXEC_STOP");
+            if (stop.payload_length < 0) { stop.payload_length = 0; stop.payload[0] = '\0'; }
+            send_message(fd, &stop);
             return;
         }
 
@@ -604,6 +774,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
             }
 
             int ok = 1;
+            int touched_acl = 0;
             if (is_addacc) {
                 if (creator[0] && strcmp(target_user, creator) == 0) {
                     /* no-op for creator, keep owner level */
@@ -611,6 +782,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                     ok = permissions_set(meta, target_user, set_perm);
                 }
                 meta->last_edit_time = time(NULL);
+                touched_acl = 1;
             } else { /* REMACCESS */
                 if (creator[0] && strcmp(target_user, creator) == 0) {
                     pthread_mutex_unlock(&g_file_table_lock);
@@ -620,6 +792,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 }
                 (void)permissions_remove(meta, target_user);
                 meta->last_edit_time = time(NULL);
+                touched_acl = 1;
             }
             /* Verify stored permission after update */
             int stored = permissions_get(meta, target_user);
@@ -630,6 +803,15 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 nm_log_event(LOG_ERROR, "acl update_failed cmd=%s file=%s user=%s", cmd, filename, target_user);
                 send_client_error(fd, "acl_update_failed", NULL);
                 return;
+            }
+
+            if (touched_acl) {
+                nm_cache_update_acl(filename);
+                if (is_remacc) {
+                    forward_acl_update_to_storage(filename, target_user, 0, true);
+                } else {
+                    forward_acl_update_to_storage(filename, target_user, set_perm, false);
+                }
             }
 
             char ack_payload[256];
@@ -650,9 +832,10 @@ void nm_handle_client_message(struct connection_ctx *ctx,
             }
 
             char ss_ip[INET_ADDRSTRLEN] = "";
-            int ss_port = -1;
+            int ss_client_port = -1;
+            int ss_nm_port = -1;
             fprintf(stderr, "DEBUG: Resolving file '%s' for %s from %s:%d\n", filename, cmd, peer_ip, peer_port);
-            if (resolve_file_storage_server(filename, ss_ip, sizeof(ss_ip), &ss_port) != 0) {
+            if (nm_cache_resolve(filename, ss_ip, sizeof(ss_ip), &ss_client_port, &ss_nm_port) != 0) {
                 fprintf(stderr, "%s: file '%s' not found in metadata from %s:%d\n", cmd, filename, peer_ip, peer_port);
                 char extra[256];
                 snprintf(extra, sizeof(extra), "filename=%s", filename);
@@ -675,7 +858,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 }
             }
 
-            fprintf(stderr, "DEBUG: File '%s' resolved to ss_ip=%s, ss_port=%d\n", filename, ss_ip, ss_port);
+            fprintf(stderr, "DEBUG: File '%s' resolved to ss_ip=%s, ss_port=%d\n", filename, ss_ip, ss_client_port);
 
             ProtocolMessage response;
             memset(&response, 0, sizeof(response));
@@ -683,19 +866,19 @@ void nm_handle_client_message(struct connection_ctx *ctx,
             response.sender = ROLE_NAME_SERVER;
             response.target = ROLE_CLIENT;
             response.payload_length = snprintf(response.payload, sizeof(response.payload),
-                                               "cmd=%s;ss_ip=%s;client_port=%d", cmd, ss_ip, ss_port);
+                                               "cmd=%s;ss_ip=%s;client_port=%d", cmd, ss_ip, ss_client_port);
             if (response.payload_length < 0) {
                 response.payload_length = 0;
                 response.payload[0] = '\0';
             }
 
             fprintf(stderr, "DEBUG: Sending %s response with payload: %s\n", cmd, response.payload);
-            printf("Sending %s storage server info to client: ip=%s, port=%d\n", cmd, ss_ip, ss_port);
+            printf("Sending %s storage server info to client: ip=%s, port=%d\n", cmd, ss_ip, ss_client_port);
             fflush(stdout);
 
             int send_rc = send_message(fd, &response);
             fprintf(stderr, "DEBUG: send_message returned %d\n", send_rc);
-            printf("Ganduu \n");
+        
             return;
         }
 
@@ -790,10 +973,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                                                           t.client_port,
                                                           owner_for_record);
                         if (rec_rc == 1) {
-                            fprintf(stderr, "Race: file '%s' already recorded; informing client\n", filename);
-                            char extra2[256];
-                            snprintf(extra2, sizeof(extra2), "filename=%s", filename);
-                            send_client_error(fd, "file_exists", extra2);
+                            fprintf(stderr, "Race: file '%s' already recorded; acknowledging client anyway\n", filename);
                         } else if (rec_rc != 0) {
                             fprintf(stderr, "Failed to record metadata for '%s' (rc=%d)\n", filename, rec_rc);
                         }
@@ -857,6 +1037,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                              strstr(storage_payload, "FILE_NOT_FOUND") != NULL;
 
             if (is_delete && not_found) {
+                remove_file_metadata_entry(filename);
                 send_client_error(fd, "file_not_found", NULL);
             } else {
                 send_client_error(fd, "storage_error", storage_payload[0] ? (char *)storage_payload : NULL);
