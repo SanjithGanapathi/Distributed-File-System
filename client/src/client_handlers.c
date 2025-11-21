@@ -334,44 +334,6 @@ static int handle_remaccess(const ClientCommand *cmd, sock_t sock) {
     if (rc > 0) { printf("ERROR: %s\n", resp.payload); return 1; }
     return -1;
 }
-static int handle_exec(const ClientCommand *cmd, sock_t sock) {
-    const char *user = client_get_username();
-    if (!cmd->filename[0]) return -1;
-    char kv[512]; snprintf(kv, sizeof(kv), "filename=%s;user=%s", cmd->filename, (user?user:""));
-
-    ProtocolMessage req; memset(&req, 0, sizeof(req));
-    req.type = MSG_REQUEST; req.sender = ROLE_CLIENT; req.target = ROLE_NAME_SERVER;
-    req.payload_length = snprintf(req.payload, sizeof(req.payload), "cmd=EXEC;%s", kv);
-    if (req.payload_length < 0) return -1;
-    char out_line[MAX_MSG_SIZE]; serialize_message(&req, out_line);
-    if (send_line(sock, out_line) != 0) return -1;
-
-    for (;;) {
-        char in_line[MAX_MSG_SIZE]; int r = recv_line(sock, in_line, sizeof(in_line));
-        if (r <= 0) return -1;
-        ProtocolMessage msg; memset(&msg, 0, sizeof(msg));
-        if (deserialize_message(in_line, &msg) != 0) return -1;
-        if (msg.type == MSG_ERROR) { printf("ERROR: %s\n", msg.payload); return 1; }
-        if (msg.type == MSG_ACK) {
-            if (strstr(msg.payload, "cmd=EXEC_STOP")) {
-                /* Optional: print exit status if present */
-                char *exitp = strstr(msg.payload, "exit=");
-                if (exitp) {
-                    printf("[exit %s]\n", exitp + 5);
-                }
-                return 0;
-            }
-            continue;
-        }
-        if (msg.type == MSG_DATA || msg.type == MSG_RESPONSE) {
-            if (msg.payload[0]) {
-                printf("%s\n", msg.payload);
-                fflush(stdout);
-            }
-            continue;
-        }
-    }
-}
 static int handle_view(const ClientCommand *cmd, sock_t sock) {
     int all = (cmd->flags & VIEW_FLAG_ALL) ? 1 : 0;
     int vlong = (cmd->flags & VIEW_FLAG_LONG) ? 1 : 0;
