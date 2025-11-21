@@ -537,10 +537,12 @@ static void* client_session(void *argp) {
 
                     if (!pdelim) break;
 
-                    SSSentence *cs = &doc.sentences[cur_sentence];
-                    cs->delim = *pdelim;
-
-                    if (cur_sentence + 1 == doc.count) {
+                    int end_sentence = cur_sentence;
+                    SSSentence *cs2 = &doc.sentences[cur_sentence];
+                    if (cs2->delim != 0) {
+                        end_sentence = cur_sentence + 1;
+                    }
+                    if (end_sentence >= doc.count) {
                         if (append_empty_sentence(&doc) != 0) {
                             ss_lock_release_all(owner);
                             ss_text_free(&doc);
@@ -549,7 +551,20 @@ static void* client_session(void *argp) {
                             return NULL;
                         }
                     }
-                    cur_sentence += 1;
+                    SSSentence *ds = &doc.sentences[end_sentence];
+                    ds->delim = *pdelim;
+
+                    int next_sentence = end_sentence + 1;
+                    if (next_sentence >= doc.count) {
+                        if (append_empty_sentence(&doc) != 0) {
+                            ss_lock_release_all(owner);
+                            ss_text_free(&doc);
+                            ss_send_line(s, "ERROR: NO_MEMORY");
+                            ss_net_close(s);
+                            return NULL;
+                        }
+                    }
+                    cur_sentence = next_sentence;
                     insert_pos = 0;
                     cursor = pdelim + 1;
                 }
@@ -609,3 +624,4 @@ int ss_client_server_run(uint16_t client_port, const char *storage_root) {
     // ss_net_close(ls);
     // return 0;
 }
+

@@ -1,0 +1,8 @@
+format=1
+owner=sai
+rw_users=sai,globalAccessFiles
+ro_users=
+enforce_acl=1
+version=4
+created_at=1763698488
+updated_at=1763698570
