@@ -14774,3 +14774,246 @@
 2025-11-21 04:19:27 [SS][pid=959081] INFO DEBUG_CTRL after dispatch, before close
 2025-11-21 04:19:27 [SS][pid=959081] INFO DEBUG_CTRL after close socket
 2025-11-21 04:19:27 [SS][pid=959081] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:41:41 [SS][pid=18813] INFO NET_CONNECT_TRY try host=172.17.159.65 port=9500 addr=172.17.159.65 fam=2
+2025-11-21 10:41:41 [SS][pid=18813] INFO NET_CONNECT_OK ok addr=172.17.159.65
+2025-11-21 10:41:41 [SS][pid=18813] INFO REGISTER_SEND nm=172.17.159.65:9500 ip=172.17.159.65 files=2
+2025-11-21 10:41:41 [SS][pid=18813] INFO REGISTER_ACK status=ok
+2025-11-21 10:41:41 [SS][pid=18813] INFO BOOT metadata upgrade complete
+2025-11-21 10:41:41 [SS][pid=18813] INFO BOOT registration succeeded, starting control server
+2025-11-21 10:41:41 [SS][pid=18813] INFO NET_LISTEN_OK listening port=7001
+2025-11-21 10:41:41 [SS][pid=18813] INFO CTRL_READY listening nm_port=7001
+2025-11-21 10:41:41 [SS][pid=18813] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:42:03 [SS][pid=18821] INFO NET_CONNECT_TRY try host=172.17.159.65 port=9500 addr=172.17.159.65 fam=2
+2025-11-21 10:42:03 [SS][pid=18821] INFO NET_CONNECT_OK ok addr=172.17.159.65
+2025-11-21 10:42:03 [SS][pid=18821] INFO REGISTER_SEND nm=172.17.159.65:9500 ip=172.17.159.65 files=2
+2025-11-21 10:42:03 [SS][pid=18821] INFO REGISTER_ACK status=ok
+2025-11-21 10:42:03 [SS][pid=18821] INFO BOOT metadata upgrade complete
+2025-11-21 10:42:03 [SS][pid=18821] INFO BOOT client server starting
+2025-11-21 10:42:03 [SS][pid=18821] INFO BOOT registration succeeded, starting control server
+2025-11-21 10:42:03 [SS][pid=18821] INFO NET_LISTEN_OK listening port=7001
+2025-11-21 10:42:03 [SS][pid=18821] INFO CTRL_READY listening nm_port=7001
+2025-11-21 10:42:03 [SS][pid=18821] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:42:03 [SS][pid=18821] INFO NET_LISTEN_OK listening port=7002
+2025-11-21 10:42:03 [SS][pid=18821] INFO DEBUG_CLIENT locks and history init start
+2025-11-21 10:42:03 [SS][pid=18821] INFO DEBUG_CLIENT locks and history init done
+2025-11-21 10:42:03 [SS][pid=18821] INFO CLIENT_READY listening client_port=7002
+2025-11-21 10:42:03 [SS][pid=18821] INFO DEBUG_CLIENT accept loop iteration
+2025-11-21 10:46:22 [SS][pid=18980] INFO NET_CONNECT_TRY try host=172.17.159.65 port=9500 addr=172.17.159.65 fam=2
+2025-11-21 10:46:22 [SS][pid=18980] INFO NET_CONNECT_OK ok addr=172.17.159.65
+2025-11-21 10:46:22 [SS][pid=18980] INFO REGISTER_SEND nm=172.17.159.65:9500 ip=172.17.159.65 files=16
+2025-11-21 10:46:22 [SS][pid=18980] INFO REGISTER_ACK status=ok
+2025-11-21 10:46:22 [SS][pid=18980] INFO BOOT metadata upgrade complete
+2025-11-21 10:46:22 [SS][pid=18980] INFO BOOT client server starting
+2025-11-21 10:46:22 [SS][pid=18980] INFO BOOT registration succeeded, starting control server
+2025-11-21 10:46:22 [SS][pid=18980] INFO NET_LISTEN_OK listening port=10001
+2025-11-21 10:46:22 [SS][pid=18980] INFO CTRL_READY listening nm_port=10001
+2025-11-21 10:46:22 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:46:22 [SS][pid=18980] INFO NET_LISTEN_OK listening port=10002
+2025-11-21 10:46:22 [SS][pid=18980] INFO DEBUG_CLIENT locks and history init start
+2025-11-21 10:46:22 [SS][pid=18980] INFO DEBUG_CLIENT locks and history init done
+2025-11-21 10:46:22 [SS][pid=18980] INFO CLIENT_READY listening client_port=10002
+2025-11-21 10:46:22 [SS][pid=18980] INFO DEBUG_CLIENT accept loop iteration
+2025-11-21 10:46:37 [SS][pid=18980] INFO DEBUG_CLIENT client connected, spawning session
+2025-11-21 10:46:37 [SS][pid=18980] INFO DEBUG_CLIENT session thread spawned
+2025-11-21 10:46:37 [SS][pid=18980] INFO DEBUG_CLIENT accept loop iteration
+2025-11-21 10:46:37 [SS][pid=18980] INFO DEBUG_CLIENT session thread started
+2025-11-21 10:46:37 [SS][pid=18980] INFO DEBUG_CLIENT received command line
+2025-11-21 10:46:37 [SS][pid=18980] INFO COMMIT_EST_SENT est: count=2 words_ptr=0x7f469c000c40 delim=46
+2025-11-21 10:46:37 [SS][pid=18980] INFO COMMIT_EST_WORD word[0] ptr=0x7f469c000c20
+2025-11-21 10:46:37 [SS][pid=18980] INFO COMMIT_EST_WORD word[1] ptr=0x7f469c000c60
+2025-11-21 10:46:37 [SS][pid=18980] INFO COMMIT_EST_DONE est_total=10
+2025-11-21 10:46:37 [SS][pid=18980] INFO COMMIT_EST_SENT est: count=0 words_ptr=(nil) delim=46
+2025-11-21 10:46:37 [SS][pid=18980] INFO COMMIT_EST_DONE est_total=1
+2025-11-21 10:46:45 [SS][pid=18980] INFO CTRL_CONN peer=172.17.159.65:49652
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL after close socket
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:46:45 [SS][pid=18980] INFO CTRL_CONN peer=172.17.159.65:49664
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL after close socket
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:46:45 [SS][pid=18980] INFO CTRL_CONN peer=172.17.159.65:49672
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL after close socket
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:46:45 [SS][pid=18980] INFO CTRL_CONN peer=172.17.159.65:49680
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL after close socket
+2025-11-21 10:46:45 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:46:45 [SS][pid=18821] INFO CTRL_CONN peer=172.17.159.65:56450
+2025-11-21 10:46:45 [SS][pid=18821] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:46:45 [SS][pid=18821] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:46:45 [SS][pid=18821] INFO DEBUG_CTRL after close socket
+2025-11-21 10:46:45 [SS][pid=18821] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:47:01 [SS][pid=18980] INFO CTRL_CONN peer=172.17.159.65:44040
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:47:01 [SS][pid=18980] INFO CTRL_REQ CREATE file=niggesh.txt
+2025-11-21 10:47:01 [SS][pid=18980] INFO CTRL_DONE CREATE file=niggesh.txt
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_CREATE before respond
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_RESPOND respond called
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_RESPOND serializing message
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_RESPOND sending line
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_RESPOND send OK
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_CREATE after respond
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_CTRL after close socket
+2025-11-21 10:47:01 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:47:06 [SS][pid=18980] INFO DEBUG_CLIENT client connected, spawning session
+2025-11-21 10:47:06 [SS][pid=18980] INFO DEBUG_CLIENT session thread spawned
+2025-11-21 10:47:06 [SS][pid=18980] INFO DEBUG_CLIENT accept loop iteration
+2025-11-21 10:47:06 [SS][pid=18980] INFO DEBUG_CLIENT session thread started
+2025-11-21 10:47:06 [SS][pid=18980] INFO DEBUG_CLIENT received command line
+2025-11-21 10:47:06 [SS][pid=18980] INFO COMMIT_EST_SENT est: count=0 words_ptr=(nil) delim=0
+2025-11-21 10:47:06 [SS][pid=18980] INFO COMMIT_EST_DONE est_total=0
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT client connected, spawning session
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT session thread spawned
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT accept loop iteration
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT session thread started
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT received command line
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT WRITE command detected
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT WRITE parsing OK, loading file
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT ss_text_load returned
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT sending OK to client
+2025-11-21 10:47:11 [SS][pid=18980] INFO DEBUG_CLIENT sent OK, entering write loop
+2025-11-21 10:47:16 [SS][pid=18980] INFO WRITE_UPDATE_RECV 1 hello . loude .
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_PRE apply_n pre: sent=0 count=0 words_ptr=(nil) idx=0 len=5
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_DUP_OK dup ok ptr=0x7f469c000c20 len=5
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_REALLOC_IN realloc in: old_ptr=(nil) old_count=0 new_count=1
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_REALLOC_OK realloc ok: new_ptr=0x7f469c000ec0
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_INSERT_MANY apply_n insert_many: sent=0 added=1 new_count=1 ins_idx=0
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_PRE apply_n pre: sent=1 count=0 words_ptr=(nil) idx=0 len=5
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_DUP_OK dup ok ptr=0x7f469c000c20 len=5
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_REALLOC_IN realloc in: old_ptr=(nil) old_count=0 new_count=1
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_REALLOC_OK realloc ok: new_ptr=0x7f469c000ee0
+2025-11-21 10:47:16 [SS][pid=18980] INFO APPLYN_INSERT_MANY apply_n insert_many: sent=1 added=1 new_count=1 ins_idx=0
+2025-11-21 10:47:25 [SS][pid=18980] INFO WRITE_UPDATE_RECV ETIRW
+2025-11-21 10:47:25 [SS][pid=18980] INFO DEBUG_CLIENT ETIRW received, acquiring file lock for commit
+2025-11-21 10:47:25 [SS][pid=18980] INFO DEBUG_CLIENT file lock acquired for commit
+2025-11-21 10:47:25 [SS][pid=18980] INFO DEBUG_COMMIT read_file rc=0 old_len=0
+2025-11-21 10:47:25 [SS][pid=18980] INFO DEBUG_COMMIT history_push rc=0
+2025-11-21 10:47:25 [SS][pid=18980] INFO DEBUG_CLIENT starting commit
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_START doc=0x7f46aa1fc1a0 count=2
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_VALIDATED doc validation passed
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_BUILD_START building output buffer
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_SENTENCE sentence 0: count=1
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_SENTENCE_PTR sentence 0: words_ptr=0x7f469c000ec0 delim=46
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_WORD_INDEX word[0] base_ptr=0x7f469c000ec0
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_WORD_PTR word[0].ptr=0x7f469c000c00
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_WORD_LEN word[0].len=5 off=0 cap=256
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_SENTENCE sentence 1: count=1
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_SENTENCE_PTR sentence 1: words_ptr=0x7f469c000ee0 delim=46
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_WORD_INDEX word[0] base_ptr=0x7f469c000ee0
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_WORD_PTR word[0].ptr=0x7f469c000c40
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_WORD_LEN word[0].len=5 off=7 cap=256
+2025-11-21 10:47:25 [SS][pid=18980] INFO COMMIT_WRITE_START writing to file
+2025-11-21 10:47:25 [SS][pid=18980] INFO DEBUG_COMMIT commit rc=0
+2025-11-21 10:47:29 [SS][pid=18980] INFO DEBUG_CLIENT client connected, spawning session
+2025-11-21 10:47:29 [SS][pid=18980] INFO DEBUG_CLIENT session thread spawned
+2025-11-21 10:47:29 [SS][pid=18980] INFO DEBUG_CLIENT accept loop iteration
+2025-11-21 10:47:29 [SS][pid=18980] INFO DEBUG_CLIENT session thread started
+2025-11-21 10:47:29 [SS][pid=18980] INFO DEBUG_CLIENT received command line
+2025-11-21 10:47:29 [SS][pid=18980] INFO COMMIT_EST_SENT est: count=1 words_ptr=0x7f469c000c40 delim=46
+2025-11-21 10:47:29 [SS][pid=18980] INFO COMMIT_EST_WORD word[0] ptr=0x7f469c000c20
+2025-11-21 10:47:29 [SS][pid=18980] INFO COMMIT_EST_DONE est_total=6
+2025-11-21 10:47:29 [SS][pid=18980] INFO COMMIT_EST_SENT est: count=1 words_ptr=0x7f469c000f00 delim=46
+2025-11-21 10:47:29 [SS][pid=18980] INFO COMMIT_EST_WORD word[0] ptr=0x7f469c000ee0
+2025-11-21 10:47:29 [SS][pid=18980] INFO COMMIT_EST_DONE est_total=6
+2025-11-21 10:47:40 [SS][pid=18980] INFO CTRL_CONN peer=172.17.159.65:53774
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_RESPOND respond called
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_RESPOND serializing message
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_RESPOND sending line
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_RESPOND send OK
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_CTRL after close socket
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_CLIENT client connected, spawning session
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_CLIENT session thread spawned
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_CLIENT accept loop iteration
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_CLIENT session thread started
+2025-11-21 10:47:40 [SS][pid=18980] INFO DEBUG_CLIENT received command line
+2025-11-21 10:49:33 [SS][pid=18980] INFO CTRL_CONN peer=172.17.159.65:34656
+2025-11-21 10:49:33 [SS][pid=18980] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:49:33 [SS][pid=18980] INFO DEBUG_RESPOND respond called
+2025-11-21 10:49:33 [SS][pid=18980] INFO DEBUG_RESPOND serializing message
+2025-11-21 10:49:33 [SS][pid=18980] INFO DEBUG_RESPOND sending line
+2025-11-21 10:49:33 [SS][pid=18980] INFO DEBUG_RESPOND send OK
+2025-11-21 10:49:33 [SS][pid=18980] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:49:33 [SS][pid=18980] INFO DEBUG_CTRL after close socket
+2025-11-21 10:49:33 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:49:44 [SS][pid=18980] INFO DEBUG_CLIENT client connected, spawning session
+2025-11-21 10:49:44 [SS][pid=18980] INFO DEBUG_CLIENT session thread spawned
+2025-11-21 10:49:44 [SS][pid=18980] INFO DEBUG_CLIENT accept loop iteration
+2025-11-21 10:49:44 [SS][pid=18980] INFO DEBUG_CLIENT session thread started
+2025-11-21 10:49:44 [SS][pid=18980] INFO DEBUG_CLIENT received command line
+2025-11-21 10:49:44 [SS][pid=18980] INFO COMMIT_EST_SENT est: count=1 words_ptr=0x7f469c000c40 delim=46
+2025-11-21 10:49:44 [SS][pid=18980] INFO COMMIT_EST_WORD word[0] ptr=0x7f469c000c20
+2025-11-21 10:49:44 [SS][pid=18980] INFO COMMIT_EST_DONE est_total=6
+2025-11-21 10:49:44 [SS][pid=18980] INFO COMMIT_EST_SENT est: count=1 words_ptr=0x7f469c000f00 delim=46
+2025-11-21 10:49:44 [SS][pid=18980] INFO COMMIT_EST_WORD word[0] ptr=0x7f469c000ee0
+2025-11-21 10:49:44 [SS][pid=18980] INFO COMMIT_EST_DONE est_total=6
+2025-11-21 10:50:12 [SS][pid=18980] INFO CTRL_CONN peer=172.17.159.65:53520
+2025-11-21 10:50:12 [SS][pid=18980] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:50:12 [SS][pid=18980] INFO DEBUG_RESPOND respond called
+2025-11-21 10:50:12 [SS][pid=18980] INFO DEBUG_RESPOND serializing message
+2025-11-21 10:50:12 [SS][pid=18980] INFO DEBUG_RESPOND sending line
+2025-11-21 10:50:12 [SS][pid=18980] INFO DEBUG_RESPOND send OK
+2025-11-21 10:50:12 [SS][pid=18980] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:50:12 [SS][pid=18980] INFO DEBUG_CTRL after close socket
+2025-11-21 10:50:12 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT client connected, spawning session
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT session thread spawned
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT accept loop iteration
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT session thread started
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT received command line
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT WRITE command detected
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT WRITE parsing OK, loading file
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT ss_text_load returned
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT sending OK to client
+2025-11-21 10:50:43 [SS][pid=18980] INFO DEBUG_CLIENT sent OK, entering write loop
+2025-11-21 10:50:48 [SS][pid=18980] INFO WRITE_UPDATE_RECV 1 ok bro
+2025-11-21 10:50:48 [SS][pid=18980] INFO APPLYN_PRE apply_n pre: sent=0 count=1 words_ptr=0x7f469c000c20 idx=0 len=6
+2025-11-21 10:50:48 [SS][pid=18980] INFO APPLYN_DUP_OK dup ok ptr=0x7f469c000f20 len=6
+2025-11-21 10:50:48 [SS][pid=18980] INFO APPLYN_REALLOC_IN realloc in: old_ptr=0x7f469c000c20 old_count=1 new_count=3
+2025-11-21 10:50:48 [SS][pid=18980] INFO APPLYN_REALLOC_OK realloc ok: new_ptr=0x7f469c000c20
+2025-11-21 10:50:48 [SS][pid=18980] INFO APPLYN_INSERT_MANY apply_n insert_many: sent=0 added=2 new_count=3 ins_idx=0
+2025-11-21 10:51:01 [SS][pid=18980] INFO WRITE_UPDATE_RECV ETIRW
+2025-11-21 10:51:01 [SS][pid=18980] INFO DEBUG_CLIENT ETIRW received, acquiring file lock for commit
+2025-11-21 10:51:01 [SS][pid=18980] INFO DEBUG_CLIENT file lock acquired for commit
+2025-11-21 10:51:01 [SS][pid=18980] INFO DEBUG_COMMIT read_file rc=0 old_len=13
+2025-11-21 10:51:01 [SS][pid=18980] INFO DEBUG_COMMIT history_push rc=0
+2025-11-21 10:51:01 [SS][pid=18980] INFO DEBUG_CLIENT starting commit
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_START doc=0x7f46aa1fc1a0 count=2
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_VALIDATED doc validation passed
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_BUILD_START building output buffer
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_SENTENCE sentence 0: count=3
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_SENTENCE_PTR sentence 0: words_ptr=0x7f469c000c20 delim=46
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_INDEX word[0] base_ptr=0x7f469c000c20
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_PTR word[0].ptr=0x7f469c000ee0
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_LEN word[0].len=2 off=0 cap=256
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_INDEX word[1] base_ptr=0x7f469c000c20
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_PTR word[1].ptr=0x7f469c0010e0
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_LEN word[1].len=3 off=3 cap=256
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_INDEX word[2] base_ptr=0x7f469c000c20
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_PTR word[2].ptr=0x7f469c000c40
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_LEN word[2].len=5 off=7 cap=256
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_SENTENCE sentence 1: count=1
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_SENTENCE_PTR sentence 1: words_ptr=0x7f469c000c00 delim=46
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_INDEX word[0] base_ptr=0x7f469c000c00
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_PTR word[0].ptr=0x7f469c000ec0
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WORD_LEN word[0].len=5 off=14 cap=256
+2025-11-21 10:51:01 [SS][pid=18980] INFO COMMIT_WRITE_START writing to file
+2025-11-21 10:51:01 [SS][pid=18980] INFO DEBUG_COMMIT commit rc=0
+2025-11-21 10:51:14 [SS][pid=18980] INFO CTRL_CONN peer=172.17.159.65:38854
+2025-11-21 10:51:14 [SS][pid=18980] INFO DEBUG_CTRL before dispatch
+2025-11-21 10:51:14 [SS][pid=18980] INFO DEBUG_RESPOND respond called
+2025-11-21 10:51:14 [SS][pid=18980] INFO DEBUG_RESPOND serializing message
+2025-11-21 10:51:14 [SS][pid=18980] INFO DEBUG_RESPOND sending line
+2025-11-21 10:51:14 [SS][pid=18980] INFO DEBUG_RESPOND send OK
+2025-11-21 10:51:14 [SS][pid=18980] INFO DEBUG_CTRL after dispatch, before close
+2025-11-21 10:51:14 [SS][pid=18980] INFO DEBUG_CTRL after close socket
+2025-11-21 10:51:14 [SS][pid=18980] INFO DEBUG_CTRL loop iteration start

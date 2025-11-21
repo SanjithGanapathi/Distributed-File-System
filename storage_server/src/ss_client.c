@@ -141,7 +141,8 @@ static int handle_stream(ss_sock_t s, const char *root, const char *filename) {
             ss_net_close(s);
             return -1;
         }
-        usleep(100000);
+        struct timespec delay = { .tv_sec = 0, .tv_nsec = 100000000L };
+        nanosleep(&delay, NULL);
     }
     (void)ss_send_line(s, "DONE");
     ss_text_free(&doc);
@@ -170,21 +171,6 @@ static int handle_undo(ss_sock_t s, const char *root, const char *filename) {
     if (wr != 0) { ss_send_line(s, "ERROR: IO_ERROR"); return -1; }
     ss_send_line(s, "OK");
     return 0;
-}
-
-static void format_permissions(mode_t mode, char *buf, size_t cap) {
-    if (!buf || cap < 11) return;
-    buf[0] = S_ISDIR(mode) ? 'd' : (S_ISLNK(mode) ? 'l' : '-');
-    buf[1] = (mode & S_IRUSR) ? 'r' : '-';
-    buf[2] = (mode & S_IWUSR) ? 'w' : '-';
-    buf[3] = (mode & S_IXUSR) ? 'x' : '-';
-    buf[4] = (mode & S_IRGRP) ? 'r' : '-';
-    buf[5] = (mode & S_IWGRP) ? 'w' : '-';
-    buf[6] = (mode & S_IXGRP) ? 'x' : '-';
-    buf[7] = (mode & S_IROTH) ? 'r' : '-';
-    buf[8] = (mode & S_IWOTH) ? 'w' : '-';
-    buf[9] = (mode & S_IXOTH) ? 'x' : '-';
-    buf[10] = '\0';
 }
 
 static void format_size(off_t size, char *buf, size_t cap) {
@@ -455,7 +441,10 @@ static void* client_session(void *argp) {
                     char d[128]; snprintf(d, sizeof(d), "read_file rc=%d old_len=%zu", rf, old_len);
                     log_info("DEBUG_COMMIT", d);
                 }
-                if (rf != 0) { old = strdup(""); old_len = 0; }
+                if (rf != 0) {
+                    old = (char*)calloc(1, 1);
+                    old_len = 0;
+                }
                 if (old) {
                     int pr = ss_history_push(filename, old, old_len);
                     {

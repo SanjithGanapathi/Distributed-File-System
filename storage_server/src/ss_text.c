@@ -10,6 +10,15 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+static size_t ss_strnlen(const char *s, size_t maxlen) {
+    if (!s) return 0;
+    size_t len = 0;
+    while (len < maxlen && s[len] != '\0') {
+        len++;
+    }
+    return len;
+}
+
 static int read_all_file(const char *path, char **out, size_t *out_len) {
     int fd = open(path, O_RDONLY);
     if (fd < 0) return -1;
@@ -165,7 +174,7 @@ int ss_text_apply(SSTextDoc *doc, int sentence_no, int word_index, const char *c
         char dC[160]; snprintf(dC, sizeof(dC), "content ptr=%p", (void*)content);
         log_info("APPLY_CONTENT_PTR", dC);
     }
-    size_t Ld = strnlen(content, 1048576);
+    size_t Ld = ss_strnlen(content, 1048576);
     if (Ld >= 1048576) { log_error("APPLY_CONTENT_ERR", "content missing NUL or too long"); return -1; }
     char *dup = (char*)malloc(Ld + 1);
     if (!dup) { log_error("APPLY_MALLOC_FAIL", "dup alloc failed"); return -1; }
@@ -200,7 +209,7 @@ int ss_text_apply(SSTextDoc *doc, int sentence_no, int word_index, const char *c
     char **inserts = (char**)malloc(tcount * sizeof(char*));
     if (!inserts) { free(parts); free(dup); return -1; }
     for (size_t i = 0; i < tcount; ++i) {
-        size_t L = strnlen(parts[i], 1048576);
+        size_t L = ss_strnlen(parts[i], 1048576);
         char *w = (char*)malloc(L + 1);
         if (!w) { for (size_t j = 0; j < i; ++j) free(inserts[j]); free(inserts); free(parts); free(dup); return -1; }
         memcpy(w, parts[i], L); w[L] = '\0';
@@ -270,7 +279,7 @@ int ss_text_apply_n(SSTextDoc *doc, int sentence_no, int word_index, const char 
     char **inserts = (char**)malloc(tcount * sizeof(char*));
     if (!inserts) { free(parts); free(dup); return -1; }
     for (size_t i = 0; i < tcount; ++i) {
-        size_t L = strnlen(parts[i], 1048576);
+        size_t L = ss_strnlen(parts[i], 1048576);
         char *w = (char*)malloc(L + 1);
         if (!w) { for (size_t j = 0; j < i; ++j) free(inserts[j]); free(inserts); free(parts); free(dup); return -1; }
         memcpy(w, parts[i], L); w[L] = '\0';
@@ -375,7 +384,7 @@ int ss_text_commit(SSTextDoc *doc, const char *root, const char *filename) {
                 log_info("COMMIT_WORD_PTR", dwp);
             }
             if (!ws) { log_error("COMMIT_WORD_ERR", "word ptr NULL"); free(buf); return -1; }
-            size_t L = strnlen(ws, 1048576);
+            size_t L = ss_strnlen(ws, 1048576);
             if (L >= 1048576) { log_error("COMMIT_WORD_LEN_ERR", "word len >= 1MB or missing NUL"); free(buf); return -1; }
             {
                 char dl[160]; snprintf(dl, sizeof(dl), "word[%d].len=%zu off=%zu cap=%zu", w, L, off, cap);
