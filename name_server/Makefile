@@ -16,6 +16,7 @@ SOURCES = $(SRCDIR)/nm_main.c \
            $(SRCDIR)/nm_view.c \
            $(SRCDIR)/nm_users.c \
            $(SRCDIR)/nm_cache.c \
+           $(SRCDIR)/nm_heartbeat.c \
            $(SRCDIR)/hashtable.c \
            ../common/src/net_common.c
 HEADERS = $(wildcard include/*.h) $(wildcard ../common/include/*.h)

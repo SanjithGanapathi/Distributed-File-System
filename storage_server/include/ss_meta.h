@@ -12,6 +12,9 @@ typedef struct {
     uint64_t version;
     long long created_at;
     long long updated_at;
+    /* Replication: replica SS NM-port endpoint (empty if not replicated) */
+    char replica_ip[64];
+    int  replica_nm_port;
 } SSMeta;
 
 int ss_meta_load(const char *root, const char *filename, SSMeta *out);

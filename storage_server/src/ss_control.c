@@ -400,6 +400,91 @@ static int dispatch_request(const char *storage_root, ss_sock_t s, const Protoco
         respond_type(s, MSG_RESPONSE, out ? out : "cmd=VIEW_INFO;count=0;items=");
         free(out);
         return 0;
+    } else if (strcmp(cmd, "PING") == 0) {
+        /* feat: heartbeat ping — reply PONG so NM knows we're alive */
+        respond(s, 0, NULL, "PONG");
+        return 0;
+
+    } else if (strcmp(cmd, "SET_REPLICA") == 0) {
+        /* feat: NM tells this SS where its replica lives.
+         * Persisted in .meta so it survives restarts. */
+        if (!kv_get(req->payload, "filename", filename, sizeof(filename))) {
+            respond(s, -1, "BAD_REQUEST", "missing filename");
+            return -1;
+        }
+        char rep_ip[64] = "";
+        char rep_port_s[16] = "0";
+        kv_get(req->payload, "replica_ip", rep_ip, sizeof(rep_ip));
+        kv_get(req->payload, "replica_nm_port", rep_port_s, sizeof(rep_port_s));
+        int rep_port = atoi(rep_port_s);
+
+        SSMeta meta;
+        ss_meta_load(storage_root, filename, &meta);
+        snprintf(meta.replica_ip, sizeof(meta.replica_ip), "%s", rep_ip);
+        meta.replica_nm_port = rep_port;
+        int rc = ss_meta_save(storage_root, filename, &meta);
+        if (rc != 0) {
+            respond(s, -1, "IO_ERROR", "failed to save replica config");
+            return -1;
+        }
+        char detail[128];
+        snprintf(detail, sizeof(detail),
+                 "SET_REPLICA ok file=%s replica=%s:%d", filename, rep_ip, rep_port);
+        log_info("CTRL_REPLICA", detail);
+        respond(s, 0, NULL, "OK");
+        return 0;
+
+    } else if (strcmp(cmd, "PUSH_FILE") == 0) {
+        /* feat: primary SS pushes file content here (we are the replica).
+         * Expects payload: cmd=PUSH_FILE;filename=<f>;content=<raw text> */
+        if (!kv_get(req->payload, "filename", filename, sizeof(filename))) {
+            respond(s, -1, "BAD_REQUEST", "missing filename");
+            return -1;
+        }
+        /* content is everything after "content=" key */
+        char content_buf[MAX_PAYLOAD_SIZE];
+        content_buf[0] = '\0';
+        kv_get(req->payload, "content", content_buf, sizeof(content_buf));
+
+        char path[PATH_MAX];
+        if (build_path(path, sizeof(path), storage_root, filename) != 0) {
+            respond(s, -1, "INVALID_NAME", filename);
+            return -1;
+        }
+
+        /* Atomic write via tmp+rename — same pattern as ss_text_commit */
+        char tmp_path[PATH_MAX];
+        int np = snprintf(tmp_path, sizeof(tmp_path), "%s.replpush", path);
+        if (np < 0 || (size_t)np >= sizeof(tmp_path)) {
+            respond(s, -1, "IO_ERROR", "path too long");
+            return -1;
+        }
+        size_t clen = strlen(content_buf);
+        int fd = open(tmp_path, O_CREAT | O_TRUNC | O_WRONLY, 0644);
+        if (fd < 0) { respond(s, -1, "IO_ERROR", "open tmp"); return -1; }
+        size_t off = 0;
+        while (off < clen) {
+            ssize_t w = write(fd, content_buf + off, clen - off);
+            if (w <= 0) { close(fd); unlink(tmp_path); respond(s, -1, "IO_ERROR", "write"); return -1; }
+            off += (size_t)w;
+        }
+        fsync(fd);
+        close(fd);
+        if (rename(tmp_path, path) != 0) {
+            unlink(tmp_path);
+            respond(s, -1, "IO_ERROR", "rename");
+            return -1;
+        }
+        /* Ensure .meta exists for the replica copy */
+        (void)ss_meta_init_if_missing(storage_root, filename, "replica");
+
+        char detail2[128];
+        snprintf(detail2, sizeof(detail2),
+                 "PUSH_FILE ok file=%s bytes=%zu", filename, clen);
+        log_info("CTRL_PUSH", detail2);
+        respond(s, 0, NULL, "OK");
+        return 0;
+
     } else {
         respond(s, -1, "UNKNOWN_CMD", cmd);
         return -1;

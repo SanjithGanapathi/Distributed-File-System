@@ -37,12 +37,16 @@ struct FileMetadata {
     time_t time_of_creation;
     time_t last_edit_time;
     char* creator_username;
-    int filesize; 
+    int filesize;
     /**
      * @brief The head of the permissions list (map 'g').
      * If NULL, no specific permissions are set.
      */
     struct PermissionEntry* permissions_head;
+    /* Replica storage server — NULL/0 if not replicated */
+    char* replica_ss_ip;
+    int   replica_ss_client_port;
+    int   replica_ss_ns_port;
 };
 
 

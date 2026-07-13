@@ -5,6 +5,23 @@
 #include "../../common/include/protocol_common.h"
 
 bool storage_select_round_robin(struct storage_server_entry *out, ssize_t *index_out);
+
+/* Pick a replica SS that is different from primary_index.
+ * Returns false if no other active SS is available. */
+bool storage_select_replica(ssize_t primary_index,
+                             struct storage_server_entry *out,
+                             ssize_t *index_out);
+
+/* Mark the SS at registry_index as inactive (used by heartbeat on failure). */
+void storage_mark_inactive(ssize_t index);
+
+/* Ping every active SS and mark unreachable ones inactive.
+ * Called by the heartbeat thread. */
+void storage_ping_all(void);
+
+/* Return true if the SS identified by ip:nm_port is currently marked active. */
+bool storage_is_active(const char *ip, int nm_port);
+
 /* storage_forward_request returns:
  *   0 on success (storage ACK received)
  *   1 when storage returned MSG_ERROR (response_out populated)

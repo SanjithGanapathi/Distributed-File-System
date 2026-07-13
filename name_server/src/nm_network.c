@@ -19,6 +19,7 @@
 #include "../include/nm_log.h"
 #include "../include/nm_users.h"
 #include "../include/nm_cache.h"
+#include "../include/nm_heartbeat.h"
 #include "../../common/include/protocol_common.h"
 
 static int client_listen_fd = -1;
@@ -227,6 +228,9 @@ int nm_network_init(const char *bind_ip, uint16_t client_port, uint16_t storage_
     }
 
     nm_running = 1;
+
+    /* feat: start background heartbeat after listeners are live */
+    nm_heartbeat_start();
     return 0;
 }
 
@@ -329,6 +333,8 @@ int nm_network_run(void) {
 
 void nm_network_shutdown(void) {
     nm_running = 0;
+    /* feat: stop heartbeat before closing sockets */
+    nm_heartbeat_stop();
     safe_close_listen();
     pthread_mutex_lock(&g_file_table_lock);
     if (g_file_table) {

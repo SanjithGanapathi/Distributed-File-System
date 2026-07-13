@@ -240,6 +240,111 @@ bool storage_select_round_robin(struct storage_server_entry *out, ssize_t *index
     return found;
 }
 
+/* feat: select a replica SS different from the primary index */
+bool storage_select_replica(ssize_t primary_index,
+                             struct storage_server_entry *out,
+                             ssize_t *index_out) {
+    if (!out) return false;
+
+    bool found = false;
+    pthread_mutex_lock(&storage_lock);
+    for (size_t i = 0; i < storage_server_count; ++i) {
+        if ((ssize_t)i == primary_index) continue;
+        if (storage_servers[i].active) {
+            *out = storage_servers[i];
+            if (index_out) *index_out = (ssize_t)i;
+            found = true;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&storage_lock);
+    return found;
+}
+
+/* feat: mark a storage server as inactive at the given registry index */
+void storage_mark_inactive(ssize_t index) {
+    if (index < 0 || index >= MAX_STORAGE_SERVERS) return;
+    pthread_mutex_lock(&storage_lock);
+    if ((size_t)index < storage_server_count) {
+        storage_servers[index].active = false;
+        fprintf(stderr, "[heartbeat] marked SS[%zd] %s:%d as INACTIVE\n",
+                index,
+                storage_servers[index].ip,
+                storage_servers[index].nm_port);
+        nm_log_event(LOG_ERROR, "heartbeat: SS[%zd] %s:%d unreachable -> inactive",
+                     index,
+                     storage_servers[index].ip,
+                     storage_servers[index].nm_port);
+    }
+    pthread_mutex_unlock(&storage_lock);
+}
+
+/* feat: return true if the SS at ip:nm_port is currently active */
+bool storage_is_active(const char *ip, int nm_port) {
+    if (!ip) return false;
+    bool active = false;
+    pthread_mutex_lock(&storage_lock);
+    for (size_t i = 0; i < storage_server_count; ++i) {
+        if (strcmp(storage_servers[i].ip, ip) == 0 &&
+            storage_servers[i].nm_port == nm_port) {
+            active = storage_servers[i].active;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&storage_lock);
+    return active;
+}
+
+/* feat: ping every active SS; mark unreachable ones inactive.
+ * Called by the heartbeat background thread every 5 seconds. */
+void storage_ping_all(void) {
+    /* Take a snapshot of the registry so we don't hold the lock during I/O */
+    struct storage_server_entry snap[MAX_STORAGE_SERVERS];
+    ssize_t indices[MAX_STORAGE_SERVERS];
+    size_t n = 0;
+
+    pthread_mutex_lock(&storage_lock);
+    for (size_t i = 0; i < storage_server_count; ++i) {
+        if (storage_servers[i].active) {
+            snap[n] = storage_servers[i];
+            indices[n] = (ssize_t)i;
+            ++n;
+        }
+    }
+    pthread_mutex_unlock(&storage_lock);
+
+    for (size_t i = 0; i < n; ++i) {
+        ProtocolMessage ping, pong;
+        memset(&ping, 0, sizeof(ping));
+        memset(&pong, 0, sizeof(pong));
+        ping.type     = MSG_REQUEST;
+        ping.sender   = ROLE_NAME_SERVER;
+        ping.target   = ROLE_STORAGE_SERVER;
+        ping.payload_length = snprintf(ping.payload, sizeof(ping.payload),
+                                       "cmd=PING");
+        if (ping.payload_length < 0) ping.payload_length = 0;
+
+        int rc = storage_forward_request(&snap[i], &ping, &pong);
+        if (rc != 0 || pong.type != MSG_ACK) {
+            storage_mark_inactive(indices[i]);
+        } else {
+            /* Re-activate if it was previously marked inactive and is back */
+            pthread_mutex_lock(&storage_lock);
+            if ((size_t)indices[i] < storage_server_count &&
+                !storage_servers[indices[i]].active) {
+                storage_servers[indices[i]].active = true;
+                fprintf(stderr, "[heartbeat] SS[%zd] %s:%d is back ACTIVE\n",
+                        indices[i], snap[i].ip, snap[i].nm_port);
+                nm_log_event(LOG_SS_REGISTER,
+                             "heartbeat: SS[%zd] %s:%d recovered -> active",
+                             indices[i], snap[i].ip, snap[i].nm_port);
+            }
+            pthread_mutex_unlock(&storage_lock);
+        }
+    }
+}
+
+
 int storage_forward_request(const struct storage_server_entry *target,
                             const ProtocolMessage *request,
                             ProtocolMessage *response_out) {

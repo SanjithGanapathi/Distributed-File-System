@@ -164,7 +164,10 @@ static int record_file_metadata(const char *filename,
                                 const char *storage_ip,
                                 int storage_nm_port,
                                 int storage_client_port,
-                                const char *owner_username) {
+                                const char *owner_username,
+                                const char *replica_ip,
+                                int replica_nm_port,
+                                int replica_client_port) {
     if (!filename || !*filename || !storage_ip || !*storage_ip) {
         return -1;
     }
@@ -226,6 +229,17 @@ static int record_file_metadata(const char *filename,
     }
 
     rc = 0;
+
+    /* feat: store replica address if provided */
+    if (replica_ip && *replica_ip && replica_nm_port > 0) {
+        char *rip = strdup(replica_ip);
+        if (rip) {
+            if (meta->replica_ss_ip) free(meta->replica_ss_ip);
+            meta->replica_ss_ip = rip;
+            meta->replica_ss_ns_port    = replica_nm_port;
+            meta->replica_ss_client_port = replica_client_port;
+        }
+    }
 
 out:
     pthread_mutex_unlock(&g_file_table_lock);
@@ -751,6 +765,34 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                 }
             }
 
+            /* feat: failover — if primary is marked inactive, try replica */
+            if (!storage_is_active(ss_ip, ss_nm_port)) {
+                pthread_mutex_lock(&g_file_table_lock);
+                struct FileMetadata *meta_fb = g_file_table
+                    ? ht_get(g_file_table, filename) : NULL;
+                if (meta_fb && meta_fb->replica_ss_ip &&
+                    meta_fb->replica_ss_ip[0] &&
+                    meta_fb->replica_ss_client_port > 0) {
+                    strncpy(ss_ip, meta_fb->replica_ss_ip, sizeof(ss_ip) - 1);
+                    ss_ip[sizeof(ss_ip) - 1] = '\0';
+                    ss_client_port = meta_fb->replica_ss_client_port;
+                    ss_nm_port     = meta_fb->replica_ss_ns_port;
+                    fprintf(stderr,
+                        "[failover] primary inactive for '%s', using replica %s:%d\n",
+                        filename, ss_ip, ss_client_port);
+                    nm_log_event(LOG_CLIENT_REQUEST,
+                        "failover: primary inactive for file=%s -> replica %s:%d",
+                        filename, ss_ip, ss_client_port);
+                } else {
+                    pthread_mutex_unlock(&g_file_table_lock);
+                    char extra[256];
+                    snprintf(extra, sizeof(extra), "filename=%s", filename);
+                    send_client_error(fd, "storage_unavailable", extra);
+                    return;
+                }
+                pthread_mutex_unlock(&g_file_table_lock);
+            }
+
             fprintf(stderr, "DEBUG: File '%s' resolved to ss_ip=%s, ss_port=%d\n", filename, ss_ip, ss_client_port);
 
             ProtocolMessage response;
@@ -857,6 +899,34 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                                                   : "status=ok";
                     send_client_ack(fd, storage_payload);
 
+                    /* feat: pick a replica SS (different from primary) */
+                    struct storage_server_entry replica;
+                    ssize_t replica_idx = -1;
+                    bool has_replica = storage_select_replica(idx, &replica, &replica_idx);
+
+                    /* feat: forward CREATE to replica (best-effort) */
+                    if (has_replica) {
+                        ProtocolMessage rep_resp;
+                        memset(&rep_resp, 0, sizeof(rep_resp));
+                        int rep_rc = storage_forward_request(&replica, &forward_pm, &rep_resp);
+                        if (rep_rc != 0 || rep_resp.type != MSG_ACK) {
+                            fprintf(stderr,
+                                "[replication] CREATE replica forward to %s:%d failed (rc=%d)\n",
+                                replica.ip, replica.nm_port, rep_rc);
+                            nm_log_event(LOG_ERROR,
+                                "replication: CREATE replica failed file=%s replica=%s:%d rc=%d",
+                                filename, replica.ip, replica.nm_port, rep_rc);
+                            has_replica = false;
+                        } else {
+                            fprintf(stderr,
+                                "[replication] CREATE replicated file=%s to %s:%d\n",
+                                filename, replica.ip, replica.nm_port);
+                            nm_log_event(LOG_SS_REGISTER,
+                                "replication: CREATE ok file=%s primary=%s:%d replica=%s:%d",
+                                filename, t.ip, t.nm_port, replica.ip, replica.nm_port);
+                        }
+                    }
+
                     /* Record metadata after successful creation */
                     if (filename[0]) {
                         const char *owner_for_record = owner[0] ? owner : ctx->client_username;
@@ -864,11 +934,31 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                                                           t.ip[0] ? t.ip : peer_ip,
                                                           t.nm_port,
                                                           t.client_port,
-                                                          owner_for_record);
+                                                          owner_for_record,
+                                                          has_replica ? replica.ip : NULL,
+                                                          has_replica ? replica.nm_port : 0,
+                                                          has_replica ? replica.client_port : 0);
                         if (rec_rc == 1) {
-                            fprintf(stderr, "Race: file '%s' already recorded; acknowledging client anyway\n", filename);
+                            fprintf(stderr, "Race: file '%s' already recorded\n", filename);
                         } else if (rec_rc != 0) {
                             fprintf(stderr, "Failed to record metadata for '%s' (rc=%d)\n", filename, rec_rc);
+                        }
+
+                        /* feat: tell primary SS where its replica is */
+                        if (has_replica && filename[0]) {
+                            ProtocolMessage set_rep;
+                            memset(&set_rep, 0, sizeof(set_rep));
+                            set_rep.type   = MSG_REQUEST;
+                            set_rep.sender = ROLE_NAME_SERVER;
+                            set_rep.target = ROLE_STORAGE_SERVER;
+                            set_rep.payload_length = snprintf(
+                                set_rep.payload, sizeof(set_rep.payload),
+                                "cmd=SET_REPLICA;filename=%s;replica_ip=%s;replica_nm_port=%d",
+                                filename, replica.ip, replica.nm_port);
+                            if (set_rep.payload_length < 0) set_rep.payload_length = 0;
+                            ProtocolMessage set_rep_resp;
+                            memset(&set_rep_resp, 0, sizeof(set_rep_resp));
+                            (void)storage_forward_request(&t, &set_rep, &set_rep_resp);
                         }
                     }
                     success = true;
@@ -895,6 +985,7 @@ void nm_handle_client_message(struct connection_ctx *ctx,
             return;
         }
 
+
         ProtocolMessage storage_resp;
         memset(&storage_resp, 0, sizeof(storage_resp));
         int forward_rc = storage_forward_request(&target, &forward_pm, &storage_resp);
@@ -910,7 +1001,8 @@ void nm_handle_client_message(struct connection_ctx *ctx,
                                                   target.ip[0] ? target.ip : peer_ip,
                                                   target.nm_port,
                                                   target.client_port,
-                                                  owner_for_record);
+                                                  owner_for_record,
+                                                  NULL, 0, 0);
                 if (rec_rc == 1) {
                     fprintf(stderr, "Race: file '%s' already recorded; informing client\n", filename);
                     char extra[256];

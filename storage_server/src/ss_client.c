@@ -20,6 +20,96 @@
 #include <time.h>
 #include <pwd.h>
 #include <grp.h>
+#include <netdb.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include "protocol_common.h"
+
+/* feat: forward file content to replica SS after a successful commit.
+ * Opens a fresh TCP connection to replica's NM port, sends PUSH_FILE.
+ * Best-effort: logs failures but never fails the primary write. */
+static void ss_replicate_to(const char *storage_root, const char *filename,
+                             const char *replica_ip, int replica_nm_port) {
+    if (!replica_ip || !replica_ip[0] || replica_nm_port <= 0) return;
+
+    /* Read the just-committed file content */
+    char *content = NULL; size_t clen = 0;
+    if (ss_text_read_file(storage_root, filename, &content, &clen) != 0 || !content) {
+        log_error("REPL_PUSH", "failed to read file for replication");
+        return;
+    }
+
+    /* Build a PUSH_FILE protocol message */
+    ProtocolMessage push;
+    memset(&push, 0, sizeof(push));
+    push.type   = MSG_REQUEST;
+    push.sender = ROLE_STORAGE_SERVER;
+    push.target = ROLE_STORAGE_SERVER;
+    /* Truncate content to fit in payload — MAX_PAYLOAD_SIZE chars */
+    if (clen >= (size_t)(MAX_PAYLOAD_SIZE - 256)) {
+        clen = MAX_PAYLOAD_SIZE - 257;
+        content[clen] = '\0';
+    }
+    push.payload_length = snprintf(push.payload, sizeof(push.payload),
+                                   "cmd=PUSH_FILE;filename=%s;content=%s",
+                                   filename, content);
+    free(content);
+    if (push.payload_length < 0 || push.payload_length >= (int)sizeof(push.payload)) {
+        log_error("REPL_PUSH", "payload truncated, skipping replication");
+        return;
+    }
+
+    /* Open TCP connection to replica NM port */
+    char port_s[16];
+    snprintf(port_s, sizeof(port_s), "%d", replica_nm_port);
+    struct addrinfo hints, *res = NULL;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family   = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(replica_ip, port_s, &hints, &res) != 0 || !res) {
+        log_error("REPL_PUSH", "getaddrinfo failed for replica");
+        return;
+    }
+    int sock = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (sock < 0) { freeaddrinfo(res); log_error("REPL_PUSH", "socket failed"); return; }
+
+    /* 2-second connect timeout */
+    struct timeval tv = { .tv_sec = 2, .tv_usec = 0 };
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+    if (connect(sock, res->ai_addr, res->ai_addrlen) != 0) {
+        freeaddrinfo(res);
+        close(sock);
+        log_error("REPL_PUSH", "connect to replica failed");
+        return;
+    }
+    freeaddrinfo(res);
+
+    /* Serialize and send */
+    char line[MAX_MSG_SIZE];
+    serialize_message(&push, line);
+    size_t llen = strlen(line);
+    size_t sent = 0;
+    while (sent < llen) {
+        ssize_t w = write(sock, line + sent, llen - sent);
+        if (w <= 0) { close(sock); log_error("REPL_PUSH", "send failed"); return; }
+        sent += (size_t)w;
+    }
+    /* Write newline delimiter */
+    write(sock, "\n", 1);
+
+    /* Read reply (ignore content, just drain) */
+    char resp[MAX_MSG_SIZE];
+    memset(resp, 0, sizeof(resp));
+    read(sock, resp, sizeof(resp) - 1);
+    close(sock);
+
+    char dbg[128];
+    snprintf(dbg, sizeof(dbg), "replicated file=%s to %s:%d", filename, replica_ip, replica_nm_port);
+    log_info("REPL_PUSH", dbg);
+}
 
 typedef struct { ss_sock_t s; char storage_root[512]; } session_arg_t;
 
@@ -465,6 +555,14 @@ static void* client_session(void *argp) {
                 ss_text_free(&doc);
                 if (cr == 0) {
                     (void)ss_meta_touch_update(storage_root, filename);
+                    /* feat: replicate to replica SS (best-effort, async-safe) */
+                    SSMeta repl_meta;
+                    if (ss_meta_load(storage_root, filename, &repl_meta) == 0 &&
+                        repl_meta.replica_ip[0] && repl_meta.replica_nm_port > 0) {
+                        log_info("REPL_PUSH", "triggering replication after commit");
+                        ss_replicate_to(storage_root, filename,
+                                        repl_meta.replica_ip, repl_meta.replica_nm_port);
+                    }
                     ss_send_line(s, "OK");
                 } else {
                     ss_send_line(s, "ERROR: COMMIT_FAIL");

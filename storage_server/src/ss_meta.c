@@ -204,6 +204,10 @@ int ss_meta_load(const char *root, const char *filename, SSMeta *out) {
             long long t = 0LL; sscanf(val, "%lld", &t); out->created_at = t;
         } else if (strcmp(key, "updated_at") == 0) {
             long long t = 0LL; sscanf(val, "%lld", &t); out->updated_at = t;
+        } else if (strcmp(key, "replica_ip") == 0) {
+            snprintf(out->replica_ip, sizeof(out->replica_ip), "%s", val);
+        } else if (strcmp(key, "replica_nm_port") == 0) {
+            out->replica_nm_port = atoi(val);
         }
     }
     fclose(f);
@@ -232,14 +236,16 @@ int ss_meta_save(const char *root, const char *filename, const SSMeta *in) {
     if (!f) return -1;
     char buf[2048];
     int m = snprintf(buf, sizeof(buf),
-                     "format=1\nowner=%s\nrw_users=%s\nro_users=%s\nenforce_acl=%d\nversion=%llu\ncreated_at=%lld\nupdated_at=%lld\n",
+                     "format=1\nowner=%s\nrw_users=%s\nro_users=%s\nenforce_acl=%d\nversion=%llu\ncreated_at=%lld\nupdated_at=%lld\nreplica_ip=%s\nreplica_nm_port=%d\n",
                      in->owner,
                      in->rw_users,
                      in->ro_users,
                      in->enforce_acl ? 1 : 0,
                      (unsigned long long)in->version,
                      (long long)in->created_at,
-                     (long long)in->updated_at);
+                     (long long)in->updated_at,
+                     in->replica_ip,
+                     in->replica_nm_port);
     if (m < 0 || (size_t)m >= sizeof(buf)) { fclose(f); unlink(tmp); return -1; }
     if (write_all(f, buf) != 0) { fclose(f); unlink(tmp); return -1; }
     fflush(f);
